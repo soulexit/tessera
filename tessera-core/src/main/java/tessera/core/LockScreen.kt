@@ -1,0 +1,184 @@
+package tessera.core
+
+// Phone shell: always dark, like Windows Phone's, whatever the app theme. tessera-check: allow-file hard-coded-color
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun LockScreen(
+    onUnlock: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val now = remember { LocalDateTime.now() }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH) }
+
+    val offsetY = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+
+    val enterAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterAlpha.animateTo(1f, animationSpec = tween(500))
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationY = offsetY.value.coerceAtMost(0f).coerceAtLeast(-size.height)
+                alpha = if (offsetY.value < 0f) {
+                    1f + (offsetY.value / 1000f)
+                } else {
+                    1f
+                }
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            if (offsetY.value < -size.height * 0.1f) {
+                                offsetY.animateTo(
+                                    -size.height.toFloat(),
+                                    animationSpec = tween(300),
+                                )
+                                onUnlock()
+                            } else {
+                                offsetY.animateTo(
+                                    0f,
+                                    animationSpec = tween(450),
+                                )
+                            }
+                        }
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        scope.launch {
+                            val newValue = (offsetY.value + dragAmount).coerceAtMost(0f)
+                            offsetY.snapTo(newValue)
+                        }
+                    },
+                )
+            }
+            .background(Color.Black),
+    ) {
+        // Bottom gradient for readability
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)),
+                    )
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .graphicsLayer { alpha = enterAlpha.value },
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Time — 125% of 72sp = 90sp
+            Text(
+                text = now.format(timeFormatter),
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = 90.sp,
+                lineHeight = 92.sp,
+                letterSpacing = (-2.5).sp,
+                color = Color.White,
+            )
+
+            // Date — 125% of 20sp = 25sp
+            Text(
+                text = now.format(dateFormatter),
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 28.sp,
+                color = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.padding(top = 0.dp),
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Status icons row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(25.dp),
+            ) {
+                LockScreenStatusIcon(TesseraIcons.Phone, "2")
+                LockScreenStatusIcon(TesseraIcons.Messaging, "5")
+                LockScreenStatusIcon(TesseraIcons.Email, "12")
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun LockScreenStatusIcon(
+    iconRes: Int,
+    count: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = count,
+            fontFamily = TesseraFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 20.sp,
+            color = Color.White,
+        )
+    }
+}

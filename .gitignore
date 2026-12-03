@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Local machine settings (Android SDK path etc.)
+local.properties
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Android Studio captures and OS files
+captures/
+.DS_Store
+
+# Signing material must never be committed
+*.jks
+*.keystore
+*.pk8

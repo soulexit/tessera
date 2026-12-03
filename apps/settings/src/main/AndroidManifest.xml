@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:label="Tessera Settings"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Tessera">
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Read-only for everyone: it only holds the look (accent, clock format). Only this app writes. -->
+        <provider
+            android:name=".SharedSettingsProvider"
+            android:authorities="tessera.settings"
+            android:exported="true" />
+    </application>
+</manifest>

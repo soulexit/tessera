@@ -1,0 +1,313 @@
+package tessera.tiles
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import tessera.core.TesseraTheme
+import kotlinx.coroutines.delay
+
+fun tileHasLiveContent(data: TileData) = data.liveContent != null && data.size != TileSize.Small
+
+// Tiles don't all animate at once: each waits its own 4–7 s, derived from its id.
+internal fun liveTileDelayMs(tileId: String) = 4000L + (tileId.hashCode().toLong() and 0xFFF) % 3000L
+internal const val FLIP_MS = 600
+internal const val PEEK_MS = 700
+private val REFERENCE_CELL = 64.6.dp
+
+private const val TILT_DEGREES = 8f
+private const val PRESS_SCALE = 0.97f
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Tile(
+    data: TileData,
+    cellSize: Dp,
+    onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TesseraTheme.colors
+    val typography = TesseraTheme.typography
+    val tileColor = data.accentOverride ?: colors.tileBackground
+    val tileWidth = cellSize * data.size.columns
+    val tileHeight = cellSize * data.size.rows
+    val gap = 6.dp
+    val scope = rememberCoroutineScope()
+
+    val offsetY = remember { Animatable(80f) }
+    val alpha = remember { Animatable(0f) }
+
+    LaunchedEffect(data.id) {
+        offsetY.animateTo(0f, animationSpec = tween(durationMillis = 350, delayMillis = 50))
+    }
+    LaunchedEffect(data.id) {
+        alpha.animateTo(1f, animationSpec = tween(durationMillis = 300, delayMillis = 50))
+    }
+
+    val hasLiveContent = tileHasLiveContent(data)
+    val animation = if (hasLiveContent) data.animation else TileAnimation.None
+
+    val flipRotation = remember { Animatable(0f) }
+    val peek = remember { Animatable(0f) }
+
+    // Restarts whenever the style changes, so a tile never gets stuck half-way through the old one.
+    LaunchedEffect(data.id, animation) {
+        flipRotation.snapTo(0f)
+        peek.snapTo(0f)
+        if (animation == TileAnimation.None) return@LaunchedEffect
+        val baseDelay = liveTileDelayMs(data.id)
+        var showBack = false
+        while (true) {
+            delay(baseDelay)
+            when (animation) {
+                TileAnimation.Flip -> flipRotation.animateTo(if (showBack) 0f else 180f, tween(FLIP_MS))
+                TileAnimation.Peek -> peek.animateTo(if (showBack) 0f else 1f, tween(PEEK_MS))
+                TileAnimation.None -> Unit
+            }
+            showBack = !showBack
+        }
+    }
+
+    // Windows Phone tilt: the pressed point sinks into the screen and the tile shrinks a little.
+    val tiltX = remember { Animatable(0f) }
+    val tiltY = remember { Animatable(0f) }
+    val pressScale = remember { Animatable(1f) }
+
+    Box(
+        modifier = modifier
+            .size(width = tileWidth - gap, height = tileHeight - gap)
+            .graphicsLayer {
+                translationY = offsetY.value
+                this.alpha = alpha.value
+                rotationX = flipRotation.value + tiltX.value
+                rotationY = tiltY.value
+                scaleX = pressScale.value
+                scaleY = pressScale.value
+                cameraDistance = 12f * density
+            }
+            .clipToBounds()
+            .background(tileColor)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val dx = (down.position.x / size.width - 0.5f) * 2f
+                    val dy = (down.position.y / size.height - 0.5f) * 2f
+                    scope.launch { tiltX.animateTo(dy * TILT_DEGREES, tween(100)) }
+                    scope.launch { tiltY.animateTo(-dx * TILT_DEGREES, tween(100)) }
+                    scope.launch { pressScale.animateTo(PRESS_SCALE, tween(100)) }
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                    } while (event.changes.any { it.pressed })
+                    scope.launch { tiltX.animateTo(0f, tween(150)) }
+                    scope.launch { tiltY.animateTo(0f, tween(150)) }
+                    scope.launch { pressScale.animateTo(1f, tween(150)) }
+                }
+            }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        if (animation == TileAnimation.Peek) {
+            // The front slides up out of the tile while the back rises in from below.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = -peek.value * size.height },
+            ) {
+                TileFront(data, colors, typography, cellSize)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = (1f - peek.value) * size.height },
+            ) {
+                TileBack(data, colors)
+            }
+        } else if (flipRotation.value < 90f) {
+            TileFront(data, colors, typography, cellSize)
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationX = 180f },
+            ) {
+                TileBack(data, colors)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TileFront(
+    data: TileData,
+    colors: tessera.core.TesseraColorScheme,
+    typography: tessera.core.TesseraTypography,
+    cellSize: Dp,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (data.badge > 0) {
+            Text(
+                text = data.badge.toString(),
+                style = typography.badge,
+                color = colors.textOnAccent,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
+        }
+
+        // Android app icons carry their own padding, so they're drawn larger than Tessera glyphs.
+        val appIconSize = when (data.size) {
+            TileSize.Small -> 48.dp
+            TileSize.Medium -> 72.dp
+            TileSize.Wide -> 88.dp
+            TileSize.Large -> 128.dp
+        }
+        val glyphSize = when (data.size) {
+            TileSize.Small -> 24.dp
+            TileSize.Medium, TileSize.Wide -> 40.dp
+            TileSize.Large -> 64.dp
+        } * (cellSize / REFERENCE_CELL)
+
+        if (data.frontTitle != null) {
+            val small = data.size == TileSize.Small
+            // Sizes were tuned on a 64.6dp grid cell (a 6-column grid on a 412dp-wide phone);
+            // scale with the real cell so narrower screens don't clip the number.
+            val k = (cellSize / REFERENCE_CELL) * if (data.size == TileSize.Large) 1.7f else 1f
+            val titleSize = if (small) 34.sp else 76.sp * k
+            val subtitleSize = if (small) 12.sp else 18.sp * k
+            // Both sit just above the label (small tiles have none), positioned independently
+            // so the big number can't squeeze the subtitle out of the tile.
+            val subtitleBottom = if (small) 6.dp else 29.dp
+            val subtitleHeight = if (data.frontSubtitle != null) (if (small) 13.dp else 20.dp * k) else 0.dp
+            // The number's line box has empty descender space; let the subtitle overlap it.
+            val descender = if (small) 5.dp else 12.dp * k
+            Text(
+                text = data.frontTitle,
+                fontFamily = tessera.core.TesseraFontFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = titleSize,
+                lineHeight = titleSize,
+                color = colors.textOnAccent,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = (subtitleBottom + subtitleHeight - descender).coerceAtLeast(0.dp))
+                    // The line box is taller than the digits; let its empty top overflow the tile.
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true),
+            )
+            if (data.frontSubtitle != null) {
+                Text(
+                    text = data.frontSubtitle,
+                    fontFamily = tessera.core.TesseraFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = subtitleSize,
+                    lineHeight = subtitleSize,
+                    color = colors.textOnAccent,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 8.dp, bottom = subtitleBottom),
+                )
+            }
+        } else if (data.iconDrawable != null) {
+            val bitmap = data.iconDrawable.toBitmap(128, 128).asImageBitmap()
+            androidx.compose.foundation.Image(
+                bitmap = bitmap,
+                contentDescription = data.label,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(appIconSize),
+            )
+        } else if (data.iconRes != 0) {
+            Icon(
+                painter = painterResource(data.iconRes),
+                contentDescription = data.label,
+                tint = colors.textOnAccent,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(glyphSize),
+            )
+        }
+
+        if (data.size != TileSize.Small) {
+            Text(
+                text = data.label,
+                style = typography.body.copy(fontWeight = FontWeight.Light),
+                color = colors.textOnAccent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TileBack(
+    data: TileData,
+    colors: tessera.core.TesseraColorScheme,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+    ) {
+        val large = data.size == TileSize.Large
+        Text(
+            text = data.liveContent ?: "",
+            fontFamily = tessera.core.TesseraFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = if (large) 20.sp else 14.sp,
+            lineHeight = if (large) 26.sp else 18.sp,
+            color = colors.textOnAccent,
+            maxLines = if (large) 10 else 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Text(
+            text = data.label,
+            fontFamily = tessera.core.TesseraFontFamily,
+            fontWeight = FontWeight.Light,
+            fontSize = 14.sp,
+            color = colors.textOnAccent,
+        )
+    }
+}

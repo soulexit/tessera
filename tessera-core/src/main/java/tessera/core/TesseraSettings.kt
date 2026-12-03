@@ -1,0 +1,102 @@
+package tessera.core
+
+import android.content.Context
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+
+enum class ClockFormat { FollowPhone, TwelveHour, TwentyFourHour }
+
+/** Dark or light background, as in Windows Phone's theme settings. */
+enum class ThemeMode { Dark, Light, FollowPhone }
+
+/** Settings every Tessera app shares, owned by the Tessera Settings app. */
+@Immutable
+data class TesseraSharedSettings(
+    val accent: Color,
+    val clockFormat: ClockFormat,
+    val themeMode: ThemeMode,
+) {
+    fun use24Hour(context: Context): Boolean = when (clockFormat) {
+        ClockFormat.FollowPhone -> DateFormat.is24HourFormat(context)
+        ClockFormat.TwelveHour -> false
+        ClockFormat.TwentyFourHour -> true
+    }
+}
+
+/**
+ * Reads the shared settings published by the Tessera Settings app. Everything falls back to
+ * [Defaults] when that app isn't installed, so a Tessera app never depends on it.
+ */
+object TesseraSettings {
+    const val AUTHORITY = "tessera.settings"
+    val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/settings")
+
+    // The provider returns one row per stored setting.
+    const val COLUMN_KEY = "key"
+    const val COLUMN_VALUE = "value"
+    const val KEY_ACCENT = "accent"
+    const val KEY_CLOCK_FORMAT = "clock_format"
+    const val KEY_THEME = "theme"
+
+    val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
+
+    fun encodeAccent(color: Color): String = color.toArgb().toString()
+
+    fun read(context: Context): TesseraSharedSettings {
+        val values = runCatching {
+            context.contentResolver.query(CONTENT_URI, null, null, null, null)?.use { c ->
+                val key = c.getColumnIndexOrThrow(COLUMN_KEY)
+                val value = c.getColumnIndexOrThrow(COLUMN_VALUE)
+                buildMap { while (c.moveToNext()) put(c.getString(key), c.getString(value)) }
+            }
+        }.getOrNull() ?: return Defaults
+
+        return TesseraSharedSettings(
+            accent = values[KEY_ACCENT]?.toIntOrNull()?.let { Color(it) } ?: Defaults.accent,
+            clockFormat = values[KEY_CLOCK_FORMAT]
+                ?.let { name -> ClockFormat.entries.firstOrNull { it.name == name } }
+                ?: Defaults.clockFormat,
+            themeMode = values[KEY_THEME]
+                ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
+                ?: Defaults.themeMode,
+        )
+    }
+
+    /** Calls [onChange] on the main thread whenever the shared settings change; returns an unregister function. */
+    fun observe(context: Context, onChange: () -> Unit): () -> Unit {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = onChange()
+        }
+        // Throws when Tessera Settings isn't installed; there's nothing to watch then.
+        val registered = runCatching {
+            context.contentResolver.registerContentObserver(CONTENT_URI, true, observer)
+        }.isSuccess
+        return { if (registered) context.contentResolver.unregisterContentObserver(observer) }
+    }
+}
+
+/** The shared settings, kept up to date while this composable is on screen. */
+@Composable
+fun rememberTesseraSettings(): TesseraSharedSettings {
+    val context = LocalContext.current
+    // Read straight away, so the first frame already uses the right accent.
+    var settings by remember { mutableStateOf(TesseraSettings.read(context)) }
+    DisposableEffect(context) {
+        val stop = TesseraSettings.observe(context) { settings = TesseraSettings.read(context) }
+        onDispose { stop() }
+    }
+    return settings
+}

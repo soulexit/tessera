@@ -1,0 +1,85 @@
+package tessera.tiles
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import tessera.core.TesseraAccents
+import tessera.core.TesseraIcons
+import tessera.testing.TesseraRender
+
+// Run with ./gradlew render; images land in tessera-tiles/build/tessera-renders/.
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+class TileRenders {
+    @get:Rule
+    val tessera = TesseraRender()
+
+    private val cell = 60.dp
+
+    private val sampleTiles = listOf(
+        TileData("phone", "Phone", TileSize.Medium, TesseraIcons.Phone, badge = 3, animation = TileAnimation.None),
+        TileData("people", "People", TileSize.Medium, TesseraIcons.People, animation = TileAnimation.None),
+        TileData("calendar", "Calendar", TileSize.Medium, accentOverride = TesseraAccents.Violet.color,
+            frontTitle = "3", frontSubtitle = "december", animation = TileAnimation.None),
+        TileData("messaging", "Messaging", TileSize.Wide, TesseraIcons.Messaging, animation = TileAnimation.None),
+        TileData("camera", "Camera", TileSize.Small, TesseraIcons.Camera, animation = TileAnimation.None),
+        TileData("music", "Music", TileSize.Small, TesseraIcons.Music, accentOverride = TesseraAccents.Magenta.color,
+            animation = TileAnimation.None),
+        TileData("maps", "Maps", TileSize.Medium, TesseraIcons.Maps, accentOverride = TesseraAccents.Emerald.color,
+            animation = TileAnimation.None),
+    )
+
+    @Test
+    fun sizes() {
+        tessera.render("tile-sizes") {
+            TileGrid(tiles = sampleTiles + TileData("photos", "Photos", TileSize.Large, TesseraIcons.Photos,
+                accentOverride = TesseraAccents.Teal.color, animation = TileAnimation.None))
+        }
+    }
+
+    @Test
+    fun lightTheme() {
+        tessera.render("light-tile-edit-mode", darkTheme = false) { TileGrid(tiles = sampleTiles, editingTileId = "calendar") }
+    }
+
+    @Test
+    fun editMode() {
+        tessera.render("tile-edit-mode") { TileGrid(tiles = sampleTiles, editingTileId = "calendar") }
+    }
+
+    @Test
+    fun flip() = liveTile("tile-flip", TileAnimation.Flip, FLIP_MS)
+
+    @Test
+    fun peek() = liveTile("tile-peek", TileAnimation.Peek, PEEK_MS)
+
+    private fun liveTile(name: String, animation: TileAnimation, animationMs: Int) {
+        val tile = TileData("mail", "Mail", TileSize.Medium, TesseraIcons.Email,
+            liveContent = "3 new messages\nfrom Alex", animation = animation)
+        tessera.filmstrip(name, startMs = liveTileDelayMs(tile.id), durationMs = animationMs.toLong(), frames = 7) {
+            Box(Modifier.padding(8.dp)) { Tile(tile, cellSize = cell) }
+        }
+    }
+
+    @Test
+    fun turnstile() {
+        tessera.filmstrip(
+            "tile-turnstile",
+            durationMs = 600,
+            frames = 7,
+            trigger = { tessera.compose.onNodeWithText("Maps").performClick() },
+        ) {
+            TileGrid(tiles = sampleTiles)
+        }
+    }
+}

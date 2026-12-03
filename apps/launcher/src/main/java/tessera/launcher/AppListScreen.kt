@@ -1,0 +1,228 @@
+package tessera.launcher
+
+import android.graphics.drawable.Drawable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import tessera.controls.TesseraLetterHeader
+import tessera.controls.TesseraLetterPicker
+import tessera.core.TesseraFontFamily
+import tessera.core.TesseraTheme
+import kotlinx.coroutines.launch
+
+private sealed class ListItem {
+    data class Header(val letter: String) : ListItem()
+    data class App(val info: AppInfo) : ListItem()
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+fun AppListScreen(
+    apps: List<AppInfo>,
+    onAppClick: (AppInfo) -> Unit,
+    onPinApp: (AppInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TesseraTheme.colors
+    var showLetterPicker by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    val activeLetters = remember(apps) {
+        apps.map { app ->
+            val first = app.label.firstOrNull()?.uppercase() ?: "#"
+            if (first[0].isLetter()) first else "#"
+        }.toSet()
+    }
+
+    val items = buildList {
+        var currentLetter = ""
+        for (app in apps) {
+            val first = app.label.firstOrNull()?.uppercase() ?: "#"
+            val letter = if (first[0].isLetter()) first else "#"
+            if (letter != currentLetter) {
+                currentLetter = letter
+                add(ListItem.Header(letter))
+            }
+            add(ListItem.App(app))
+        }
+    }
+
+    val headerIndices = remember(items) {
+        items.mapIndexedNotNull { index, item ->
+            if (item is ListItem.Header) item.letter to index else null
+        }.toMap()
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .statusBarsPadding(),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    top = 16.dp,
+                    bottom = 80.dp,
+                ),
+            ) {
+                items(
+                    count = items.size,
+                    key = { index ->
+                        when (val item = items[index]) {
+                            is ListItem.Header -> "header_${item.letter}"
+                            is ListItem.App -> "app_${item.info.packageName}"
+                        }
+                    },
+                ) { index ->
+                    when (val item = items[index]) {
+                        is ListItem.Header -> TesseraLetterHeader(
+                            letter = item.letter,
+                            onClick = { showLetterPicker = true },
+                        )
+                        is ListItem.App -> AppRow(item.info, onAppClick, onPinApp)
+                    }
+                }
+            }
+        }
+
+        if (showLetterPicker) {
+            TesseraLetterPicker(
+                activeLetters = activeLetters,
+                onLetterSelected = { letter ->
+                    showLetterPicker = false
+                    val index = headerIndices[letter]
+                    if (index != null) {
+                        scope.launch { listState.animateScrollToItem(index) }
+                    }
+                },
+                onDismiss = { showLetterPicker = false },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppRow(
+    app: AppInfo,
+    onClick: (AppInfo) -> Unit,
+    onLongClick: (AppInfo) -> Unit,
+) {
+    val colors = TesseraTheme.colors
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        if (menuExpanded) menuExpanded = false
+                        else onClick(app)
+                    },
+                    onLongClick = { menuExpanded = !menuExpanded },
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            DrawableImage(
+                drawable = app.icon,
+                contentDescription = app.label,
+                modifier = Modifier.size(40.dp),
+            )
+            Text(
+                text = app.label,
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 18.sp,
+                color = colors.textPrimary,
+            )
+        }
+
+        if (menuExpanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TesseraTheme.colors.chrome),
+            ) {
+                ContextMenuItem("pin to start") {
+                    menuExpanded = false
+                    onLongClick(app)
+                }
+                ContextMenuItem("uninstall") {
+                    menuExpanded = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContextMenuItem(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        fontFamily = TesseraFontFamily,
+        fontWeight = FontWeight.Light,
+        fontSize = 18.sp,
+        color = TesseraTheme.colors.textPrimary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    )
+}
+
+@Composable
+private fun DrawableImage(
+    drawable: Drawable,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val bitmap = drawable.toBitmap(96, 96).asImageBitmap()
+    androidx.compose.foundation.Image(
+        bitmap = bitmap,
+        contentDescription = contentDescription,
+        modifier = modifier,
+    )
+}

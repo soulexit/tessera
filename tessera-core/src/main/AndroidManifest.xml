@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets every Tessera app see the shared settings provider (Android 11+ package visibility). -->
+    <queries>
+        <provider android:authorities="tessera.settings" />
+        <!-- So apps can open Tessera Settings when the user wants to change a shared setting. -->
+        <package android:name="tessera.settings" />
+    </queries>
+</manifest>

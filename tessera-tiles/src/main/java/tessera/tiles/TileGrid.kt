@@ -1,0 +1,277 @@
+package tessera.tiles
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import tessera.core.TesseraIcons
+import tessera.core.TesseraTheme
+
+private val TILE_GAP = 6.dp
+private val EDIT_BUTTON_SIZE = 30.dp
+// Room above the first row so the top corner buttons aren't clipped by the scroll container.
+private val EDIT_TOP_ROOM = 16.dp
+private val SIDE_MARGIN = 12.dp
+
+@Composable
+fun TileGrid(
+    tiles: List<TileData>,
+    onTileClick: (TileData) -> Unit = {},
+    modifier: Modifier = Modifier,
+    editingTileId: String? = null,
+    onTileLongClick: (TileData) -> Unit = {},
+    onExitEdit: () -> Unit = {},
+    onRemoveTile: (TileData) -> Unit = {},
+    onResizeTile: (TileData) -> Unit = {},
+    onChangeAnimation: (TileData) -> Unit = {},
+    endContent: @Composable (() -> Unit)? = null,
+) {
+    // The side margins and top room are part of the grid's own area (not padding) so the
+    // corner buttons that hang outside a tile can still receive taps.
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val usableWidth = maxWidth - SIDE_MARGIN * 2
+        val gridColumns = if (usableWidth < 400.dp) 6 else 8
+        val cellSize = usableWidth / gridColumns
+
+        val placement = remember(tiles, gridColumns) {
+            layoutTiles(tiles, gridColumns)
+        }
+
+        val totalRows = if (placement.isEmpty()) 0
+            else placement.maxOf { it.row + it.tile.size.rows }
+        val totalHeight: Dp = cellSize * totalRows
+        val editing = editingTileId != null
+
+        // Turnstile: 0 = every tile in place, 1 = every tile swung away. One shared clock,
+        // with each tile starting at its own stagger delay.
+        val scope = rememberCoroutineScope()
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val turnstile = remember { Animatable(0f) }
+        var launchingId by remember { mutableStateOf<String?>(null) }
+        val maxDelay = placement.maxOfOrNull { staggerDelay(it) } ?: 0
+        val tappedDelay = maxDelay + TAPPED_EXTRA_DELAY
+        val totalMs = tappedDelay + TURN_DURATION
+
+        val handleClick: (TileData) -> Unit = { tile ->
+            if (editing) {
+                onTileClick(tile)
+            } else if (launchingId == null) {
+                scope.launch {
+                    launchingId = tile.id
+                    turnstile.snapTo(0f)
+                    turnstile.animateTo(1f, tween(totalMs, easing = LinearEasing))
+                    onTileClick(tile)
+                    // If an app opened, swing back in once we're on screen again; otherwise
+                    // (nothing to launch) come straight back.
+                    val appOpened = lifecycle.awaitState(timeoutMs = 800) { !it.isAtLeast(Lifecycle.State.RESUMED) }
+                    if (appOpened) lifecycle.awaitState { it.isAtLeast(Lifecycle.State.RESUMED) }
+                    turnstile.animateTo(0f, tween(totalMs, easing = LinearEasing))
+                    launchingId = null
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                // A tap on empty space leaves edit mode.
+                .clickable(
+                    enabled = editing,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onExitEdit() },
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height = totalHeight + EDIT_TOP_ROOM),
+            ) {
+                placement.forEach { placed ->
+                    val selected = placed.tile.id == editingTileId
+                    // Windows Phone edit mode: the chosen tile stays put, the rest step back.
+                    val scale by animateFloatAsState(
+                        if (editing && !selected) 0.9f else 1f, tween(200), label = "editScale",
+                    )
+                    val fade by animateFloatAsState(
+                        if (editing && !selected) 0.6f else 1f, tween(200), label = "editFade",
+                    )
+                    val left = SIDE_MARGIN + cellSize * placed.col
+                    val width = cellSize * placed.tile.size.columns - TILE_GAP
+                    val delay = if (placed.tile.id == launchingId) tappedDelay else staggerDelay(placed)
+                    Tile(
+                        data = placed.tile,
+                        cellSize = cellSize,
+                        onClick = { handleClick(placed.tile) },
+                        onLongClick = { if (launchingId == null) onTileLongClick(placed.tile) },
+                        modifier = Modifier
+                            .offset(x = left, y = EDIT_TOP_ROOM + cellSize * placed.row)
+                            // Separate layers: the turnstile pivots on the screen's left edge,
+                            // while edit mode shrinks each tile around its own centre.
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(-(left / width), 0.5f)
+                                rotationY = turnAngle(turnstile.value, delay, totalMs)
+                                cameraDistance = 20f * density
+                            }
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = fade
+                            },
+                    )
+                }
+
+                placement.firstOrNull { it.tile.id == editingTileId }?.let { placed ->
+                    val tile = placed.tile
+                    val x = SIDE_MARGIN + cellSize * placed.col
+                    val y = EDIT_TOP_ROOM + cellSize * placed.row
+                    val width = cellSize * tile.size.columns - TILE_GAP
+                    val height = cellSize * tile.size.rows - TILE_GAP
+                    val half = EDIT_BUTTON_SIZE / 2
+
+                    EditButton(TesseraIcons.Unpin, "unpin", Modifier.offset(x + width - half, y - half)) {
+                        onRemoveTile(tile)
+                    }
+                    EditButton(TesseraIcons.Resize, "resize", Modifier.offset(x + width - half, y + height - half)) {
+                        onResizeTile(tile)
+                    }
+                    EditButton(
+                        TesseraIcons.Animation, "animation",
+                        Modifier.offset(x - half, y - half),
+                        enabled = tileHasLiveContent(tile),
+                    ) { onChangeAnimation(tile) }
+                }
+            }
+            if (endContent != null) {
+                Box(modifier = Modifier.padding(horizontal = SIDE_MARGIN)) { endContent() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditButton(
+    icon: Int,
+    description: String,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .size(EDIT_BUTTON_SIZE)
+            .alpha(if (enabled) 1f else 0.4f)
+            // Round like Windows Phone 8.1's tile edit buttons. tessera-check: allow rounded-corners
+            .background(TesseraTheme.colors.textPrimary, CircleShape)
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = TesseraTheme.colors.background,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+private const val TURN_DURATION = 260
+private const val ROW_STAGGER = 35
+private const val COLUMN_STAGGER = 12
+private const val TAPPED_EXTRA_DELAY = 90
+private const val TURN_ANGLE = 90f
+
+// Top rows go first, left to right within a row.
+private fun staggerDelay(placed: PlacedTile) = placed.row * ROW_STAGGER + placed.col * COLUMN_STAGGER
+
+// Eased so each tile starts slowly and speeds away (and, played backwards, settles in gently).
+private fun turnAngle(clock: Float, delay: Int, totalMs: Int): Float {
+    if (clock <= 0f) return 0f
+    val local = ((clock * totalMs - delay) / TURN_DURATION).coerceIn(0f, 1f)
+    return TURN_ANGLE * local * local
+}
+
+// Polls on the caller's (main) dispatcher; returns false if timeoutMs passes first.
+// A lifecycle observer would have to be removed on the main thread, which a timeout can't guarantee.
+private suspend fun Lifecycle.awaitState(timeoutMs: Long? = null, predicate: (Lifecycle.State) -> Boolean): Boolean {
+    var waited = 0L
+    while (!predicate(currentState)) {
+        if (timeoutMs != null && waited >= timeoutMs) return false
+        delay(50)
+        waited += 50
+    }
+    return true
+}
+
+private data class PlacedTile(
+    val tile: TileData,
+    val col: Int,
+    val row: Int,
+)
+
+private fun layoutTiles(tiles: List<TileData>, gridColumns: Int): List<PlacedTile> {
+    // Simple greedy left-to-right, top-to-bottom placement
+    // Track the bottom edge of each column
+    val columnHeights = IntArray(gridColumns)
+    val result = mutableListOf<PlacedTile>()
+
+    for (tile in tiles) {
+        val w = tile.size.columns.coerceAtMost(gridColumns)
+        val h = tile.size.rows
+
+        // Find the first row where this tile fits
+        var bestCol = 0
+        var bestRow = Int.MAX_VALUE
+
+        for (col in 0..(gridColumns - w)) {
+            val maxHeight = (col until col + w).maxOf { columnHeights[it] }
+            if (maxHeight < bestRow) {
+                bestRow = maxHeight
+                bestCol = col
+            }
+        }
+
+        result.add(PlacedTile(tile, bestCol, bestRow))
+
+        // Update column heights
+        for (col in bestCol until bestCol + w) {
+            columnHeights[col] = bestRow + h
+        }
+    }
+
+    return result
+}

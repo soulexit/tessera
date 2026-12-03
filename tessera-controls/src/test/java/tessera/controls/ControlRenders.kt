@@ -1,0 +1,265 @@
+package tessera.controls
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.onNodeWithText
+import java.time.LocalDate
+import java.time.LocalTime
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import tessera.core.NotificationItem
+import tessera.core.NotificationPanel
+import tessera.core.QuickToggle
+import tessera.core.TesseraFontFamily
+import tessera.core.TesseraIcons
+import tessera.core.TesseraNavBar
+import tessera.testing.TesseraRender
+
+// Run with ./gradlew render; images land in tessera-controls/build/tessera-renders/.
+@OptIn(ExperimentalLayoutApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+class ControlRenders {
+    @get:Rule
+    val tessera = TesseraRender()
+
+    @Test
+    fun pageWithAppBar() {
+        // One lambda for both renders, so the app bar keeps its open/closed state between them.
+        val page: @Composable () -> Unit = {
+            TesseraPage(
+                appTitle = "MAIL",
+                title = "inbox",
+                appBar = {
+                    TesseraAppBarButton(TesseraIcons.Add, "new") {}
+                    TesseraAppBarButton(TesseraIcons.Refresh, "sync") {}
+                    TesseraAppBarButton(TesseraIcons.Search, "search") {}
+                },
+            ) {
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    listOf("Alex" to "Lunch tomorrow?", "Deniz" to "The photos from Saturday").forEach { (from, subject) ->
+                        Text(from, fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White)
+                        Text(subject, fontFamily = TesseraFontFamily, fontSize = 15.sp, color = Color.White.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+        }
+        tessera.render("page-app-bar", content = page)
+        tessera.compose.onNodeWithContentDescription("more").performClick()
+        tessera.render("page-app-bar-labels", content = page)
+    }
+
+    @Test
+    fun icons() {
+        tessera.render("icons", width = 360.dp) {
+            FlowRow(
+                modifier = Modifier.padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TesseraIcons.all.forEach { (name, icon) ->
+                    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(painterResource(icon), contentDescription = name, tint = Color.White, modifier = Modifier.size(32.dp))
+                        Text(name.lowercase(), fontFamily = TesseraFontFamily, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pivot() {
+        tessera.filmstrip(
+            "pivot-swipe",
+            durationMs = 300,
+            frames = 7,
+            trigger = { tessera.compose.onNodeWithText("unread").performClick() },
+        ) {
+            TesseraPivot(appTitle = "MAIL", titles = listOf("all", "unread", "flagged")) { page ->
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    listOf("Alex", "Deniz", "Can").forEach {
+                        Text("$it · page $page", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pickers() {
+        tessera.render("date-picker") {
+            TesseraDatePickerPage(appTitle = "CALENDAR", initial = LocalDate.of(2026, 12, 3), onDone = {}, onCancel = {})
+        }
+        tessera.render("time-picker-24h") {
+            TesseraTimePickerPage(appTitle = "CALENDAR", initial = LocalTime.of(9, 30), use24Hour = true, onDone = {}, onCancel = {})
+        }
+        tessera.render("time-picker-12h") {
+            TesseraTimePickerPage(appTitle = "CALENDAR", initial = LocalTime.of(21, 30), use24Hour = false, onDone = {}, onCancel = {})
+        }
+        tessera.render("list-picker") {
+            TesseraListPickerPage(
+                appTitle = "CALENDAR",
+                title = "reminder",
+                options = listOf(
+                    TesseraOption("none", 0), TesseraOption("5 minutes", 5),
+                    TesseraOption("15 minutes", 15), TesseraOption("1 hour", 60),
+                ),
+                selected = 15,
+                onSelect = {},
+            )
+        }
+    }
+
+    @Test
+    fun messageBox() {
+        tessera.render("message-box") {
+            Box(Modifier.fillMaxSize()) {
+                TesseraPage(appTitle = "CALENDAR", title = "team standup") {}
+                TesseraMessageBox(
+                    title = "delete appointment?",
+                    message = "\"Team standup\" will be deleted.",
+                    confirmLabel = "delete",
+                    onConfirm = {},
+                    onCancel = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun lightTheme() {
+        tessera.render("light-page-app-bar", darkTheme = false) {
+            TesseraPage(
+                appTitle = "MAIL",
+                title = "inbox",
+                appBar = {
+                    TesseraAppBarButton(TesseraIcons.Add, "new") {}
+                    TesseraAppBarButton(TesseraIcons.Search, "search") {}
+                },
+            ) {
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    TesseraTextField("", {})
+                    Spacer(Modifier.height(12.dp))
+                    TesseraTextField("Lunch with Alex", {})
+                    Spacer(Modifier.height(12.dp))
+                    TesseraPickerField("1 hour", {})
+                    Spacer(Modifier.height(16.dp))
+                    TesseraToggleSwitch(checked = true, onCheckedChange = {})
+                    Spacer(Modifier.height(12.dp))
+                    TesseraToggleSwitch(checked = false, onCheckedChange = {})
+                }
+            }
+        }
+        tessera.render("light-letter-picker", darkTheme = false) {
+            TesseraLetterPicker(activeLetters = setOf("#", "A", "C", "M"), onLetterSelected = {}, onDismiss = {})
+        }
+        tessera.render("light-date-picker", darkTheme = false) {
+            TesseraDatePickerPage(appTitle = "CALENDAR", initial = LocalDate.of(2026, 12, 3), onDone = {}, onCancel = {})
+        }
+        tessera.render("light-message-box", darkTheme = false) {
+            Box(Modifier.fillMaxSize()) {
+                TesseraPivot(appTitle = "CALENDAR", titles = listOf("today", "calendar", "settings")) {}
+                TesseraMessageBox(
+                    title = "delete appointment?",
+                    message = "\"Team standup\" will be deleted.",
+                    confirmLabel = "delete",
+                    onConfirm = {},
+                    onCancel = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun navBar() {
+        tessera.render("nav-bar", width = 360.dp) { TesseraNavBar() }
+    }
+
+    @Test
+    fun notificationPanel() {
+        tessera.render("notification-panel") {
+            NotificationPanel(
+                toggles = listOf(
+                    QuickToggle("Wi-Fi", true, TesseraIcons.Browser),
+                    QuickToggle("Bluetooth", false, TesseraIcons.Share),
+                    QuickToggle("Location", true, TesseraIcons.Pin),
+                    QuickToggle("Flashlight", false, TesseraIcons.Star),
+                ),
+                notifications = listOf(
+                    NotificationItem("MESSAGING", "Alex", "Lunch tomorrow?", "2m ago", TesseraIcons.Messaging),
+                    NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar),
+                ),
+                onToggleClick = {},
+                onDismiss = {},
+            )
+        }
+    }
+
+    @Test
+    fun letterPicker() {
+        tessera.render("letter-picker") {
+            TesseraLetterPicker(
+                activeLetters = setOf("#", "A", "C", "D", "M", "S", "Z"),
+                onLetterSelected = {},
+                onDismiss = {},
+            )
+        }
+    }
+
+    @Test
+    fun letterHeaders() {
+        tessera.render("letter-headers", width = 360.dp) {
+            Column {
+                TesseraLetterHeader("A", onClick = {})
+                Text("Alex", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
+                TesseraLetterHeader("C", onClick = {})
+                Text("Can", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
+            }
+        }
+    }
+
+    @Test
+    fun fieldsAndSwitches() {
+        tessera.render("fields-and-switches", width = 360.dp) {
+            Column(Modifier.padding(16.dp)) {
+                TesseraTextField("", {})
+                Spacer(Modifier.height(12.dp))
+                TesseraTextField("Lunch with Alex", {})
+                Spacer(Modifier.height(12.dp))
+                TesseraPickerField("1 hour", {})
+                Spacer(Modifier.height(16.dp))
+                TesseraToggleSwitch(checked = true, onCheckedChange = {})
+                Spacer(Modifier.height(12.dp))
+                TesseraToggleSwitch(checked = false, onCheckedChange = {})
+            }
+        }
+    }
+}

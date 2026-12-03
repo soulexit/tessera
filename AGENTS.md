@@ -1,0 +1,100 @@
+# Tessera: notes for AI agents
+
+Tessera is a Jetpack Compose design framework inspired by the Metro design language of
+Windows Phone, plus reference apps built only from it. Read this before changing UI.
+
+## Map
+
+| Path | What it is |
+|---|---|
+| `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons` |
+| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraLetterHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
+| `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile |
+| `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
+| `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
+| `apps/*` | Reference apps: launcher, calendar, messaging, people, settings |
+
+## Build
+
+JDK 17 and the Android SDK (`ANDROID_HOME` or `sdk.dir` in `local.properties`).
+
+```bash
+./gradlew assembleDebug
+```
+
+## Check your work without a phone
+
+```bash
+./gradlew render
+```
+
+Renders every module's previews and animation filmstrips to `<module>/build/tessera-renders/*.png`
+and prints the list. **Look at the PNGs after any UI change.** Renders are deterministic: time is
+controlled, so the same code gives the same pixels.
+
+To add one, write a Robolectric test in the module's `src/test` (copy `TileRenders.kt` or
+`ControlRenders.kt`):
+
+```kotlin
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+class MyRenders {
+    @get:Rule val tessera = TesseraRender()
+
+    @Test fun inbox() = tessera.render("inbox") { InboxScreen() }
+
+    @Test fun tileFlip() = tessera.filmstrip("tile-flip", startMs = 5000, durationMs = 600, frames = 7) {
+        Tile(myTile, cellSize = 60.dp)
+    }
+}
+```
+
+- `render(name) { … }`: one image, after entrance animations settle.
+- `filmstrip(name, durationMs, frames, startMs) { … }`: the animation as one strip, each frame labelled with its time.
+- `trigger = { tessera.compose.onNodeWithText("Maps").performClick() }` starts tap-driven animations.
+- Several renders may share one test; reuse the same content lambda to keep state (e.g. an opened app bar).
+- Try a narrow screen too (`w320dp`); clipping bugs appear there first.
+
+## Check the style
+
+```bash
+./gradlew tesseraCheck
+```
+
+Checks every module's `src/main` Kotlin against the rules below and prints one line per problem,
+`file:line:column: [rule] message Fix: …`, failing if there are any. **Run it after any UI change.**
+
+| Rule | Flags |
+|---|---|
+| `hard-coded-color` | `Color.White`, `Color.Black`, `Color.Gray…`, `Color(0x…)` |
+| `rounded-corners` | `RoundedCornerShape`, `CircleShape`, `CutCornerShape` |
+| `material-component` | Material imports with a Tessera equivalent (`Switch` → `TesseraToggleSwitch`, `AlertDialog` → `TesseraMessageBox`, …) |
+| `text-font` | `Text(…)` without `fontFamily =` or `style =` |
+| `title-case` | Lowercase app titles, or capitals in page, pivot and message box titles |
+
+When breaking a rule is right (an always-dark lock screen, a Metro circle), say why in a comment
+ending `tessera-check: allow <rule>` on the line or the line above; `allow-file <rule>` covers a
+whole file. Don't use it just to silence the checker.
+
+## Rules
+
+- Colours come only from `TesseraTheme.colors` (accent and dark/light follow Tessera Settings). Never hard-code `Color.White`/`Color.Black`: use `textPrimary`, `textSecondary`, `textTertiary`, and `textOnAccent` on accent backgrounds.
+- Check both themes: `tessera.render("light-…", darkTheme = false) { … }`. Always-dark screens (lock screen) call `TesseraSystemBars(dark = true)`.
+- Use `TesseraPage` for full screens: uppercase app title, lowercase page title.
+- Text uses `TesseraFontFamily`. Titles and labels are lowercase, as in Windows Phone.
+- No rounded corners on tiles, fields or buttons, except the round app bar buttons.
+- Put anything a second app needs into a framework module, not into an app.
+
+## Gotchas we hit
+
+- **Icons fill their box.** `TesseraIcons` are Fluent UI System Icons on a 24×24 grid: filled for tiles and apps, outlined for actions. They fill the size you give them, so keep them modest (about 40dp on a medium tile, 18–20dp in bars and lists). Add new icons from the same set and list them in `TesseraIcons.all`.
+- **Taps outside a parent's bounds are ignored.** A child drawn beyond its parent (like tile corner buttons) only receives taps inside the parent's area, so make the parent cover it.
+- **Overlapping siblings swallow taps.** Only the topmost sibling under the finger gets the touch; disable full-width overlays when they're not needed.
+- **Big numbers clip.** Font line boxes are taller than the digits, and fixed sizes clip on smaller screens. Scale with the available size, as `Tile` does with `cellSize`.
+- **One transform, one pivot.** Don't combine animations with different pivots in one `graphicsLayer`; give each its own.
+- **Locale-aware casing.** `"I".lowercase(Locale("tr"))` is `"ı"`. Use the user's locale for people's names and `Locale.ROOT` for app names.
+- **Lifecycle calls belong on the main thread.** Removing a lifecycle observer from a timeout callback crashes; poll `lifecycle.currentState` from a coroutine instead.
+- **`captureToImage` hangs under Robolectric here.** `TesseraRender` draws the window itself; use it instead.
+- **State changed from a test needs a nudge.** With the clock under manual control, Compose may not notice a state write from test code until a frame later; call `Snapshot.sendApplyNotifications()` after writing (`TesseraRender` does this for its own content swaps).
+- **Pagers centre short pages.** `HorizontalPager` centres page content vertically by default; `TesseraPivot` aligns it to the top, as Windows Phone did.
