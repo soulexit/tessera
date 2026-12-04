@@ -186,7 +186,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val tileBackdrop = startPhoto?.let { photo ->
-                    TileBackdrop(photo, throughTiles = settings.startBackground == StartBackground.PhotoThroughTiles)
+                    TileBackdrop(
+                        photo,
+                        throughTiles = settings.startBackground == StartBackground.PhotoThroughTiles,
+                        shade = TesseraBackgrounds.shade(settings.darkenStartPhoto),
+                    )
                 }
 
                 val demoTiles = remember {
@@ -280,7 +284,8 @@ class MainActivity : ComponentActivity() {
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))) // tessera-check: allow hard-coded-color
+                        val shade = TesseraBackgrounds.shade(settings.darkenStartPhoto)
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = shade))) // tessera-check: allow hard-coded-color
                     }
                     HorizontalPager(
                         state = pagerState,

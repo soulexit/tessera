@@ -354,6 +354,7 @@ class NavBarService : AccessibilityService() {
             if (!askingPin) {
                 LockScreen(
                     background = background,
+                    darkenBackground = settings.darkenLockPhoto,
                     onUnlock = { if (pinSet) askingPin = true else hideLockScreen() },
                     missedCalls = counts.calls,
                     messages = counts.messages,

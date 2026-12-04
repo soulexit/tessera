@@ -17,6 +17,8 @@ class TileBackdrop(
     val image: ImageBitmap,
     val throughTiles: Boolean,
     val tileAlpha: Float = 0.75f,
+    /** Black laid over the photo inside tiles (photo through tiles), 0 to 1. */
+    val shade: Float = 0.2f,
 )
 
 val LocalTileBackdrop = staticCompositionLocalOf<TileBackdrop?> { null }

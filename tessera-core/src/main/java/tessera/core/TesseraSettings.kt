@@ -43,6 +43,9 @@ data class TesseraSharedSettings(
     val lockPhotoVersion: Long = 0,
     /** Unlock as soon as the PIN's last digit is typed, without pressing ok. */
     val pinAutoUnlock: Boolean = false,
+    /** Darken the start or lock photo, so tiles and text stand out more. */
+    val darkenStartPhoto: Boolean = false,
+    val darkenLockPhoto: Boolean = false,
 ) {
     /** The quick actions to show, one per slot. */
     val quickActionSlots: List<String> get() = TesseraQuickActions.slots(quickActions, quickActionRows)
@@ -77,6 +80,8 @@ object TesseraSettings {
     const val KEY_START_PHOTO_VERSION = "start_photo_version"
     const val KEY_LOCK_PHOTO_VERSION = "lock_photo_version"
     const val KEY_PIN_AUTO_UNLOCK = "pin_auto_unlock"
+    const val KEY_DARKEN_START_PHOTO = "darken_start_photo"
+    const val KEY_DARKEN_LOCK_PHOTO = "darken_lock_photo"
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -111,6 +116,8 @@ object TesseraSettings {
             startPhotoVersion = values[KEY_START_PHOTO_VERSION]?.toLongOrNull() ?: 0,
             lockPhotoVersion = values[KEY_LOCK_PHOTO_VERSION]?.toLongOrNull() ?: 0,
             pinAutoUnlock = values[KEY_PIN_AUTO_UNLOCK]?.toBooleanStrictOrNull() ?: Defaults.pinAutoUnlock,
+            darkenStartPhoto = values[KEY_DARKEN_START_PHOTO]?.toBooleanStrictOrNull() ?: Defaults.darkenStartPhoto,
+            darkenLockPhoto = values[KEY_DARKEN_LOCK_PHOTO]?.toBooleanStrictOrNull() ?: Defaults.darkenLockPhoto,
         )
     }
 

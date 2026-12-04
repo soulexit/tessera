@@ -178,6 +178,7 @@ private fun StartThemePage() {
         ActionLink("choose photo") {
             chooseStart(if (settings.startBackground == StartBackground.Theme) StartBackground.PhotoThroughTiles else settings.startBackground)
         }
+        SwitchRow("darken photo", settings.darkenStartPhoto) { store.setDarkenStartPhoto(it) }
 
         SectionLabel("accent color")
         Text(
@@ -379,6 +380,7 @@ private fun LockScreenPage() {
             store.setLockBackground(LockBackground.Bing)
         }
         ActionLink("choose photo") { chooseLock(Unit) }
+        SwitchRow("darken photo", settings.darkenLockPhoto) { store.setDarkenLockPhoto(it) }
 
         SectionLabel("PIN")
         SwitchRow("unlock without pressing ok", settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }

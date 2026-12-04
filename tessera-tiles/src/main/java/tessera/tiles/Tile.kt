@@ -360,6 +360,6 @@ private fun tileBackground(
             dstSize = IntSize(size.width.toInt(), size.height.toInt()),
         )
         // A light shade keeps white text readable on bright photos, in either theme. tessera-check: allow hard-coded-color
-        drawRect(Color.Black.copy(alpha = 0.2f))
+        drawRect(Color.Black.copy(alpha = backdrop.shade))
     }
 }

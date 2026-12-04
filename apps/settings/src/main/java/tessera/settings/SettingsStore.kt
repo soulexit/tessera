@@ -36,6 +36,10 @@ class SettingsStore(private val context: Context) {
 
     fun setLockScreen(on: Boolean) = put(TesseraSettings.KEY_LOCK_SCREEN, on.toString())
 
+    fun setDarkenStartPhoto(on: Boolean) = put(TesseraSettings.KEY_DARKEN_START_PHOTO, on.toString())
+
+    fun setDarkenLockPhoto(on: Boolean) = put(TesseraSettings.KEY_DARKEN_LOCK_PHOTO, on.toString())
+
     fun setPinAutoUnlock(on: Boolean) = put(TesseraSettings.KEY_PIN_AUTO_UNLOCK, on.toString())
 
     fun setQuickActions(ids: List<String>) = put(TesseraSettings.KEY_QUICK_ACTIONS, ids.joinToString(","))

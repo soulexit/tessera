@@ -37,6 +37,12 @@ object TesseraBackgrounds {
     /** Lets Tessera's own apps read the photos. Declared by the Tessera Settings app. */
     const val READ_PERMISSION = "tessera.permission.READ_BACKGROUNDS"
 
+    /** How dark a photo's shade is: light by default (keeps white text readable), darker when asked. */
+    const val LIGHT_SHADE = 0.2f
+    const val DARK_SHADE = 0.55f
+
+    fun shade(darken: Boolean): Float = if (darken) DARK_SHADE else LIGHT_SHADE
+
     fun uri(which: String): Uri = Uri.parse("content://${TesseraSettings.AUTHORITY}/background/$which")
 
     /** Decodes the photo no larger than needed for [maxWidth] x [maxHeight]; null if there's none. */

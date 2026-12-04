@@ -60,6 +60,7 @@ fun LockScreen(
     messages: Int = 0,
     emails: Int = 0,
     background: ImageBitmap? = null,
+    darkenBackground: Boolean = false,
 ) {
     // The clock moves on at each new minute; the date is in the phone's language and order.
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -130,6 +131,7 @@ fun LockScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (darkenBackground) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = TesseraBackgrounds.DARK_SHADE)))
         }
         // Bottom gradient for readability
         Box(
