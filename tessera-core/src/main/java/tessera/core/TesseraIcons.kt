@@ -44,6 +44,11 @@ object TesseraIcons {
     @DrawableRes val Brightness = R.drawable.ic_tessera_brightness
     @DrawableRes val History = R.drawable.ic_tessera_history
     @DrawableRes val Recents = R.drawable.ic_tessera_recents
+    @DrawableRes val Alarm = R.drawable.ic_tessera_alarm
+    @DrawableRes val Reset = R.drawable.ic_tessera_reset
+    @DrawableRes val Flag = R.drawable.ic_tessera_flag
+    @DrawableRes val Pause = R.drawable.ic_tessera_pause
+    @DrawableRes val Play = R.drawable.ic_tessera_play
 
     /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
     @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
@@ -90,6 +95,11 @@ object TesseraIcons {
         "Brightness" to Brightness,
         "History" to History,
         "Recents" to Recents,
+        "Alarm" to Alarm,
+        "Reset" to Reset,
+        "Flag" to Flag,
+        "Pause" to Pause,
+        "Play" to Play,
         "StartButton" to StartButton,
     )
 }

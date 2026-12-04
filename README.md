@@ -157,6 +157,7 @@ To check that code follows the Tessera style (theme colours, square corners, Sel
 - [x] Backgrounds as on Windows Phone: start (theme colour, photo through tiles, full-screen photo) and lock screen (none, photo, Bing image of the day)
 - [x] Fingerprint: unlocking Android's own lock (fingerprint or PIN) also clears Tessera's lock screen
 - [x] Tessera PIN for the lock screen (Windows Phone keypad), stepping aside only for calls and alarms
+- [x] Clock & Alarms app: alarms (Windows Phone 8.1 style, ringing over the lock screen with snooze/dismiss), timer and stopwatch
 - [x] Pivots, scroll wheels, date and time pickers, list pickers and the message box in the framework
 - [ ] Our own text and icon basics, so Material styles never leak in
 - [x] Icons with a clear license: all icons are now Fluent UI System Icons (MIT)

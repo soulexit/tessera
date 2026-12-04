@@ -1,0 +1,495 @@
+package tessera.clock
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import tessera.controls.TesseraAppBarButton
+import tessera.controls.TesseraListPickerPage
+import tessera.controls.TesseraOption
+import tessera.controls.TesseraPage
+import tessera.controls.TesseraPickerField
+import tessera.controls.TesseraPivot
+import tessera.controls.TesseraScrollWheel
+import tessera.controls.TesseraTextField
+import tessera.controls.TesseraTimePickerPage
+import tessera.controls.TesseraToggleSwitch
+import tessera.controls.TesseraWheelCell
+import tessera.controls.rememberTesseraPivotState
+import tessera.core.TesseraFontFamily
+import tessera.core.TesseraIcons
+import tessera.core.TesseraTheme
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/** Clock & Alarms: Windows Phone 8.1's alarms, with Windows 10 Mobile's timer and stopwatch. */
+class ClockActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            TesseraTheme {
+                ClockApp()
+            }
+        }
+    }
+}
+
+private const val APP_TITLE = "CLOCK & ALARMS"
+
+@Composable
+private fun ClockApp() {
+    val context = LocalContext.current
+    // Alarms ring through a notification, which Android 13+ asks permission for.
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    BackHandler(enabled = editing != null) { editing = null }
+
+    editing?.let { id ->
+        AlarmEditor(id, onDone = { editing = null; revision++ })
+        return
+    }
+
+    val pivot = rememberTesseraPivotState(3)
+    val timer = remember { TimerStore(context) }
+    val stopwatch = remember { StopwatchStore(context) }
+    // Bumped by the app bar buttons, so the pages read their stores again.
+    var timerRevision by remember { mutableIntStateOf(0) }
+    var stopwatchRevision by remember { mutableIntStateOf(0) }
+    var timerChoice by remember { mutableLongStateOf(timer.durationMs()) }
+
+    TesseraPivot(
+        appTitle = APP_TITLE,
+        titles = listOf("alarms", "timer", "stopwatch"),
+        state = pivot,
+        appBar = {
+            when (pivot.currentPage) {
+                0 -> TesseraAppBarButton(TesseraIcons.Add, "new") { editing = AlarmStore.NEW }
+                1 -> {
+                    timerRevision.let { }
+                    when {
+                        timer.endsAt() != null -> TesseraAppBarButton(TesseraIcons.Pause, "pause") { timer.pause(); timerRevision++ }
+                        timer.pausedLeftMs() != null -> TesseraAppBarButton(TesseraIcons.Play, "resume") { timer.resume(); timerRevision++ }
+                        else -> TesseraAppBarButton(TesseraIcons.Play, "start", enabled = timerChoice > 0) {
+                            timer.start(timerChoice); timerRevision++
+                        }
+                    }
+                    TesseraAppBarButton(TesseraIcons.Reset, "reset") { timer.reset(); timerRevision++ }
+                }
+                else -> {
+                    stopwatchRevision.let { }
+                    if (stopwatch.runningSince() != null) {
+                        TesseraAppBarButton(TesseraIcons.Pause, "pause") { stopwatch.stop(); stopwatchRevision++ }
+                        TesseraAppBarButton(TesseraIcons.Flag, "lap") { stopwatch.lap(); stopwatchRevision++ }
+                    } else {
+                        TesseraAppBarButton(TesseraIcons.Play, "start") { stopwatch.start(); stopwatchRevision++ }
+                        TesseraAppBarButton(TesseraIcons.Reset, "reset") { stopwatch.reset(); stopwatchRevision++ }
+                    }
+                }
+            }
+        },
+    ) { page ->
+        when (page) {
+            0 -> AlarmsPage(revision, onEdit = { editing = it }, onChanged = { revision++ })
+            1 -> TimerPage(timer, timerRevision, onChoose = { timerChoice = it })
+            else -> StopwatchPage(stopwatch, stopwatchRevision)
+        }
+    }
+}
+
+@Composable
+private fun AlarmsPage(revision: Int, onEdit: (Int) -> Unit, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { AlarmStore(context) }
+    val alarms = remember(revision) { store.all() }
+    val use24Hour = TesseraTheme.settings.use24Hour(context)
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        FullScreenAlarmNotice()
+        if (alarms.isEmpty()) {
+            Text(
+                text = "no alarms. tap + to add one",
+                fontFamily = TesseraFontFamily,
+                fontSize = 18.sp,
+                color = TesseraTheme.colors.textTertiary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        LazyColumn {
+            items(alarms, key = { it.id }) { alarm ->
+                val on = alarm.enabled
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onEdit(alarm.id) }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = timeText(context, alarm.time, use24Hour),
+                            fontFamily = TesseraFontFamily,
+                            fontWeight = FontWeight.Light,
+                            fontSize = 40.sp,
+                            color = if (on) TesseraTheme.colors.textPrimary else TesseraTheme.colors.textTertiary,
+                        )
+                        Text(
+                            text = listOf(alarm.name.ifBlank { "alarm" }, daysText(alarm.days)).joinToString(" · "),
+                            fontFamily = TesseraFontFamily,
+                            fontSize = 15.sp,
+                            color = if (on) TesseraTheme.colors.textSecondary else TesseraTheme.colors.textTertiary,
+                        )
+                    }
+                    TesseraToggleSwitch(checked = on, onCheckedChange = { checked ->
+                        val saved = store.save(alarm.copy(enabled = checked))
+                        AlarmScheduler.schedule(context, saved)
+                        if (checked) toastTimeLeft(context, saved)
+                        onChanged()
+                    })
+                }
+            }
+        }
+    }
+}
+
+// Android 14 lets the user turn off alarms' full-screen page; without it they only show as a notification.
+@Composable
+private fun FullScreenAlarmNotice() {
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT < 34) return
+    val allowed = remember { context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() }
+    if (allowed) return
+    Text(
+        text = "Alarms can't show over the lock screen yet. Tap to allow it.",
+        fontFamily = TesseraFontFamily,
+        fontSize = 15.sp,
+        color = TesseraTheme.colors.accent,
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .clickable {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")),
+                )
+            },
+    )
+}
+
+@Composable
+private fun TimerPage(timer: TimerStore, revision: Int, onChoose: (Long) -> Unit) {
+    val endsAt = remember(revision) { timer.endsAt() }
+    val pausedLeft = remember(revision) { timer.pausedLeftMs() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(endsAt) {
+        while (endsAt != null) {
+            now = System.currentTimeMillis()
+            delay(200)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (endsAt == null && pausedLeft == null) {
+            // Choosing a length: hours, minutes and seconds wheels.
+            val start = remember { timer.durationMs() / 1000 }
+            var h by remember { mutableIntStateOf((start / 3600).toInt()) }
+            var m by remember { mutableIntStateOf((start % 3600 / 60).toInt()) }
+            var s by remember { mutableIntStateOf((start % 60).toInt()) }
+            LaunchedEffect(h, m, s) { onChoose((h * 3600L + m * 60L + s) * 1000) }
+            Row(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TesseraScrollWheel(24, h, { h = it }, Modifier.weight(1f)) { i, sel -> TesseraWheelCell("%02d".format(i), "hours", sel) }
+                TesseraScrollWheel(60, m, { m = it }, Modifier.weight(1f)) { i, sel -> TesseraWheelCell("%02d".format(i), "minutes", sel) }
+                TesseraScrollWheel(60, s, { s = it }, Modifier.weight(1f)) { i, sel -> TesseraWheelCell("%02d".format(i), "seconds", sel) }
+            }
+        } else {
+            val left = endsAt?.let { (it - now).coerceAtLeast(0) } ?: pausedLeft ?: 0
+            BigTime(durationText(left))
+            Text(
+                text = if (endsAt != null) "running" else "paused",
+                fontFamily = TesseraFontFamily,
+                fontSize = 18.sp,
+                color = TesseraTheme.colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StopwatchPage(stopwatch: StopwatchStore, revision: Int) {
+    val since = remember(revision) { stopwatch.runningSince() }
+    val laps = remember(revision) { stopwatch.laps() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(since) {
+        while (since != null) {
+            now = System.currentTimeMillis()
+            delay(30)
+        }
+    }
+    val elapsed = remember(revision, now) { stopwatch.elapsedMs(now) }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        BigTime(stopwatchText(elapsed))
+        LazyColumn(Modifier.padding(top = 12.dp)) {
+            items(laps.indices.reversed().toList()) { i ->
+                val split = laps[i] - (laps.getOrNull(i - 1) ?: 0)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    LapText("lap ${i + 1}", Modifier.weight(1f), TesseraTheme.colors.textSecondary)
+                    LapText(stopwatchText(split), Modifier.weight(1f), TesseraTheme.colors.textPrimary)
+                    LapText(stopwatchText(laps[i]), Modifier.weight(1f), TesseraTheme.colors.textSecondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigTime(text: String) {
+    Text(
+        text = text,
+        fontFamily = TesseraFontFamily,
+        fontWeight = FontWeight.Light,
+        fontSize = 64.sp,
+        color = TesseraTheme.colors.textPrimary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun LapText(text: String, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
+    Text(text = text, fontFamily = TesseraFontFamily, fontSize = 18.sp, color = color, modifier = modifier)
+}
+
+/** New or existing alarm: time, name, days, sound and snooze, like Windows Phone's alarm page. */
+@Composable
+private fun AlarmEditor(id: Int, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { AlarmStore(context) }
+    val original = remember { store.get(id) ?: Alarm(AlarmStore.NEW, LocalTime.of(7, 0)) }
+    var alarm by remember { mutableStateOf(original) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = picking != null) { picking = null }
+    val use24Hour = TesseraTheme.settings.use24Hour(context)
+    val sounds by produceSounds(context)
+
+    when (picking) {
+        "time" -> {
+            TesseraTimePickerPage(
+                appTitle = APP_TITLE,
+                initial = alarm.time,
+                use24Hour = use24Hour,
+                onDone = { alarm = alarm.copy(time = it); picking = null },
+                onCancel = { picking = null },
+            )
+            return
+        }
+        "sound" -> {
+            TesseraListPickerPage(
+                appTitle = APP_TITLE,
+                title = "sound",
+                options = sounds.map { TesseraOption(it.first, it.second) },
+                selected = alarm.sound.orEmpty(),
+                onSelect = { alarm = alarm.copy(sound = it.ifEmpty { null }); picking = null },
+            )
+            return
+        }
+        "snooze" -> {
+            TesseraListPickerPage(
+                appTitle = APP_TITLE,
+                title = "snooze",
+                options = listOf(5, 10, 15, 20, 30, 60).map { TesseraOption("$it minutes", it) },
+                selected = alarm.snoozeMinutes,
+                onSelect = { alarm = alarm.copy(snoozeMinutes = it); picking = null },
+            )
+            return
+        }
+    }
+
+    TesseraPage(
+        appTitle = APP_TITLE,
+        title = if (original.id == AlarmStore.NEW) "new alarm" else "edit alarm",
+        appBar = {
+            TesseraAppBarButton(TesseraIcons.Check, "save") {
+                val saved = store.save(alarm.copy(enabled = true))
+                AlarmScheduler.schedule(context, saved)
+                toastTimeLeft(context, saved)
+                onDone()
+            }
+            if (original.id != AlarmStore.NEW) {
+                TesseraAppBarButton(TesseraIcons.Delete, "delete") {
+                    AlarmScheduler.cancel(context, original.id)
+                    store.delete(original.id)
+                    onDone()
+                }
+            }
+            TesseraAppBarButton(TesseraIcons.Close, "cancel") { onDone() }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            Label("time")
+            TesseraPickerField(timeText(context, alarm.time, use24Hour), { picking = "time" })
+            Label("name")
+            TesseraTextField(alarm.name, { alarm = alarm.copy(name = it) })
+            Label("repeats")
+            DayPicker(alarm.days) { alarm = alarm.copy(days = it) }
+            Text(
+                text = daysText(alarm.days),
+                fontFamily = TesseraFontFamily,
+                fontSize = 15.sp,
+                color = TesseraTheme.colors.textSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Label("sound")
+            TesseraPickerField(sounds.firstOrNull { it.second == alarm.sound.orEmpty() }?.first ?: "default", { picking = "sound" })
+            Label("snooze")
+            TesseraPickerField("${alarm.snoozeMinutes} minutes", { picking = "snooze" })
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// Seven squares, one per day, in the order the user's region starts its week; accent when chosen.
+@Composable
+private fun DayPicker(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
+    val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        (0L until 7L).map { first.plus(it) }.forEach { day ->
+            val on = day in days
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .background(if (on) TesseraTheme.colors.accent else TesseraTheme.colors.control)
+                    .clickable { onChange(if (on) days - day else days + day) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = day.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase(Locale.getDefault()),
+                    fontFamily = TesseraFontFamily,
+                    fontSize = 14.sp,
+                    color = if (on) TesseraTheme.colors.textOnAccent else TesseraTheme.colors.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Label(text: String) {
+    Text(
+        text = text,
+        fontFamily = TesseraFontFamily,
+        fontSize = 14.sp,
+        color = TesseraTheme.colors.textSecondary,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+    )
+}
+
+// The phone's alarm sounds, as (name, uri); "" is the default.
+@Composable
+private fun produceSounds(context: Context) = androidx.compose.runtime.produceState(listOf("default" to "")) {
+    value = withContext(Dispatchers.IO) {
+        val manager = RingtoneManager(context).apply { setType(RingtoneManager.TYPE_ALARM) }
+        val list = mutableListOf("default" to "")
+        runCatching {
+            manager.cursor.use { c ->
+                while (c.moveToNext()) {
+                    list += c.getString(RingtoneManager.TITLE_COLUMN_INDEX) to manager.getRingtoneUri(c.position).toString()
+                }
+            }
+        }
+        list
+    }
+}
+
+/** "once", "every day", "weekdays", "weekends", or short day names. */
+private fun daysText(days: Set<DayOfWeek>): String {
+    val weekend = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    return when {
+        days.isEmpty() -> "once"
+        days.size == 7 -> "every day"
+        days == DayOfWeek.entries.toSet() - weekend -> "weekdays"
+        days == weekend -> "weekends"
+        else -> {
+            val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+            (0L until 7L).map { first.plus(it) }.filter { it in days }
+                .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase(Locale.getDefault()) }
+        }
+    }
+}
+
+// "alarm set for 7 hours and 12 minutes from now", as phones say.
+private fun toastTimeLeft(context: Context, alarm: Alarm) {
+    val next = alarm.nextRing() ?: return
+    val left = Duration.between(LocalDateTime.now(), next)
+    val hours = left.toHours()
+    val minutes = left.toMinutes() % 60 + if (left.seconds % 60 > 0) 1 else 0
+    val parts = listOfNotNull(
+        hours.takeIf { it > 0 }?.let { if (it == 1L) "1 hour" else "$it hours" },
+        minutes.takeIf { it > 0 }?.let { if (it == 1L) "1 minute" else "$it minutes" },
+    )
+    Toast.makeText(context, "alarm set for ${parts.joinToString(" and ").ifEmpty { "less than a minute" }} from now", Toast.LENGTH_SHORT).show()
+}
