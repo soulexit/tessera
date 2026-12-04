@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -182,11 +184,27 @@ private fun AppRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            DrawableImage(
-                drawable = app.icon,
-                contentDescription = app.label,
-                modifier = Modifier.size(40.dp),
-            )
+            val glyph = TESSERA_GLYPHS[app.packageName]
+            if (glyph != null) {
+                // Tessera's own apps: the glyph on the accent colour, so they follow it like tiles do.
+                Box(
+                    modifier = Modifier.size(40.dp).background(colors.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(glyph),
+                        contentDescription = app.label,
+                        tint = colors.textOnAccent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
+                DrawableImage(
+                    drawable = app.icon,
+                    contentDescription = app.label,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
             Text(
                 text = app.label,
                 fontFamily = TesseraFontFamily,

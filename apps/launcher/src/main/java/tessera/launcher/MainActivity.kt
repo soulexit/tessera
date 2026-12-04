@@ -84,6 +84,14 @@ import tessera.tiles.TileSize
 
 class MainActivity : ComponentActivity() {
 
+    // Counts Home presses that reach the launcher (start button, from any app or the app list).
+    private val homePresses = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses.value++
+    }
+
     private fun isNotificationListenerEnabled(): Boolean {
         val cn = ComponentName(this, TesseraNotificationService::class.java)
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
@@ -148,6 +156,14 @@ class MainActivity : ComponentActivity() {
                 val layoutStore = remember { TileLayoutStore(context) }
                 var layoutRevision by remember { mutableStateOf(0) }
                 var editingTileId by remember { mutableStateOf<String?>(null) }
+                // Start always means the start screen, as on Windows Phone: back from the app list,
+                // out of tile editing, whatever page the launcher was left on.
+                val homes by homePresses.collectAsState()
+                LaunchedEffect(homes) {
+                    if (homes == 0) return@LaunchedEffect
+                    editingTileId = null
+                    if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+                }
                 // The tile whose background dropdown is open (from its edit button), if any.
                 var colorTileId by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(editingTileId) { if (colorTileId != editingTileId) colorTileId = null }
@@ -484,14 +500,6 @@ class MainActivity : ComponentActivity() {
 
 private const val CLOCK_PACKAGE = "tessera.clock"
 
-/** Tessera's reference apps and the glyph their tiles show. */
-private val TESSERA_GLYPHS = mapOf(
-    "tessera.calendar" to TesseraIcons.Calendar,
-    "tessera.clock" to TesseraIcons.Alarm,
-    "tessera.messaging" to TesseraIcons.Messaging,
-    "tessera.people" to TesseraIcons.People,
-    "tessera.settings" to TesseraIcons.Settings,
-)
 
 /** The Clock & Alarms tile's back: the next alarm Android knows of (from any clock app), or none. */
 private fun nextAlarmText(context: Context, use24Hour: Boolean): String {
