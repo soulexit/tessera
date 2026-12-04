@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -64,8 +65,8 @@ fun rememberTesseraPivotState(pageCount: Int, initialPage: Int = 0): TesseraPivo
 /**
  * A Windows Phone pivot: small uppercase [appTitle], a row of large page [titles] with the
  * current one first and the rest trailing off-screen, and swipeable pages that wrap around.
- * [page] draws page `index`; tapping a title jumps to it. An optional [appBar] stays put
- * while swiping.
+ * [page] draws page `index`; tapping a title jumps to it. An optional [header] sits between the
+ * app title and the page titles (e.g. a big clock), and an optional [appBar] stays put while swiping.
  */
 @Composable
 fun TesseraPivot(
@@ -74,6 +75,7 @@ fun TesseraPivot(
     modifier: Modifier = Modifier,
     state: TesseraPivotState = rememberTesseraPivotState(titles.size),
     appBar: (@Composable RowScope.() -> Unit)? = null,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
     page: @Composable (index: Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -92,6 +94,7 @@ fun TesseraPivot(
             color = TesseraTheme.colors.textPrimary,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp),
         )
+        if (header != null) Column(Modifier.padding(horizontal = 16.dp), content = header)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

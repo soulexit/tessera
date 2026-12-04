@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -70,6 +71,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -119,6 +121,7 @@ private fun ClockApp() {
         appTitle = APP_TITLE,
         titles = listOf("alarms", "timer", "stopwatch"),
         state = pivot,
+        header = { ClockHeader() },
         appBar = {
             when (pivot.currentPage) {
                 0 -> TesseraAppBarButton(TesseraIcons.Add, "new") { editing = AlarmStore.NEW }
@@ -152,6 +155,38 @@ private fun ClockApp() {
             else -> StopwatchPage(stopwatch, stopwatchRevision)
         }
     }
+}
+
+/** The time now, big, and today's full date in the accent colour, above the pivots. */
+@Composable
+private fun ClockHeader() {
+    val context = LocalContext.current
+    val use24Hour = TesseraTheme.settings.use24Hour(context)
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            now = LocalDateTime.now()
+        }
+    }
+    val locale = Locale.getDefault()
+    val date = remember(now.toLocalDate(), locale) {
+        now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMMy"), locale))
+            .lowercase(locale)
+    }
+    Text(
+        text = timeText(context, now.toLocalTime(), use24Hour),
+        fontFamily = TesseraFontFamily,
+        fontWeight = FontWeight.Light,
+        fontSize = 64.sp,
+        color = TesseraTheme.colors.textPrimary,
+    )
+    Text(
+        text = date,
+        fontFamily = TesseraFontFamily,
+        fontSize = 18.sp,
+        color = TesseraTheme.colors.accent,
+    )
 }
 
 @Composable

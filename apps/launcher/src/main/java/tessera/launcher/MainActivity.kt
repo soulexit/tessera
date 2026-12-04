@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.DisposableEffect
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -106,7 +109,23 @@ class MainActivity : ComponentActivity() {
                 val notificationState by NotificationStore.notifications.collectAsState()
 
                 val scope = rememberCoroutineScope()
-                val apps = remember { getInstalledApps(context) }
+                // Read again whenever an app is installed, updated (its name may change) or removed.
+                var appsRevision by remember { mutableStateOf(0) }
+                DisposableEffect(context) {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context, intent: Intent) { appsRevision++ }
+                    }
+                    val filter = IntentFilter().apply {
+                        addAction(Intent.ACTION_PACKAGE_ADDED)
+                        addAction(Intent.ACTION_PACKAGE_REMOVED)
+                        addAction(Intent.ACTION_PACKAGE_CHANGED)
+                        addAction(Intent.ACTION_PACKAGE_REPLACED)
+                        addDataScheme("package")
+                    }
+                    context.registerReceiver(receiver, filter)
+                    onDispose { context.unregisterReceiver(receiver) }
+                }
+                val apps = remember(appsRevision) { getInstalledApps(context) }
                 val recentStore = remember { RecentAppsStore(context) }
                 var recentRevision by remember { mutableStateOf(0) }
                 val recentApps = remember(apps, recentRevision) {
