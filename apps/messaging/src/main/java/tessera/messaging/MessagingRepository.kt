@@ -77,6 +77,7 @@ object MessagingRepository {
         }
     }
 
+    /** One entry per conversation, newest first, without contact names (see [withNames]); quick. */
     fun loadThreads(context: Context): List<SmsThread> {
         val projection = arrayOf(
             Telephony.Sms.THREAD_ID,
@@ -111,8 +112,12 @@ object MessagingRepository {
                 }
             }
         }
-        return threads.values.map { it.copy(name = contactName(context, it.address)) }
+        return threads.values.toList()
     }
+
+    /** [threads] with their contacts' names. Slow with many threads: one lookup each (cached). */
+    fun withNames(context: Context, threads: List<SmsThread>): List<SmsThread> =
+        threads.map { it.copy(name = contactName(context, it.address)) }
 
     fun loadMessages(context: Context, threadId: Long): List<SmsMessage> {
         val projection = arrayOf(

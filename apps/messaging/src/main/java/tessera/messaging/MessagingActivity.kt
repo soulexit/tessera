@@ -93,8 +93,10 @@ private fun ThreadsScreen() {
 
     LaunchedEffect(canRead, refreshKey) {
         if (canRead) {
+            // Threads first, so the list shows at once; contact names follow.
             val loaded = withContext(Dispatchers.IO) { MessagingRepository.loadThreads(context) }
             threads = loaded
+            threads = withContext(Dispatchers.IO) { MessagingRepository.withNames(context, loaded) }
         }
     }
 
