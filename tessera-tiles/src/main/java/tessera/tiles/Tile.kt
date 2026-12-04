@@ -256,12 +256,17 @@ private fun TileFront(
                 small -> 22.sp
                 else -> 46.sp * k
             }
-            val titleSize = listOf(fitted, fullTitleSize, cap).minBy { it.value }
             val subtitleSize = if (small) 12.sp else 18.sp * k
             // Both sit just above the label (small tiles have none), positioned independently
             // so the big number can't squeeze the subtitle out of the tile.
             val subtitleBottom = if (small) 6.dp else 29.dp
             val subtitleHeight = if (data.frontSubtitle != null) (if (small) 13.dp else 20.dp * k) else 0.dp
+            // The label keeps its size on small cells (the smallest view size), so the number gets
+            // what's left of the tile's height; its line box is about 1.1 em with the top gap.
+            val tall = with(LocalDensity.current) {
+                ((cellSize * data.size.rows - subtitleBottom - subtitleHeight - (if (iconAbove) glyphSize + 8.dp else 4.dp)) / 1.1f).toSp()
+            }
+            val titleSize = listOf(fitted, fullTitleSize, cap, tall).minBy { it.value }
             // The number's line box has empty descender space; let the subtitle overlap it. With no
             // subtitle, keep that space as a gap above the label instead (a time sits clear of it).
             // Digits have no descenders, so the overlap follows the number's size.

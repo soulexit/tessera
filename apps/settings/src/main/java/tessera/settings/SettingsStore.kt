@@ -15,6 +15,7 @@ import tessera.core.TesseraBackgrounds
 import tessera.core.TesseraSettings
 import java.io.File
 import tessera.core.ThemeMode
+import tessera.core.ViewSize
 
 // Owns the shared settings. Every write notifies all Tessera apps watching the provider.
 class SettingsStore(private val context: Context) {
@@ -42,6 +43,8 @@ class SettingsStore(private val context: Context) {
     fun setVolumeBar(on: Boolean) = put(TesseraSettings.KEY_VOLUME_BAR, on.toString())
 
     fun setBatteryStyle(style: BatteryStyle) = put(TesseraSettings.KEY_BATTERY_STYLE, style.name)
+
+    fun setViewSize(size: ViewSize) = put(TesseraSettings.KEY_VIEW_SIZE, size.name)
 
     fun setNavBarVibration(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR_VIBRATION, on.toString())
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -74,12 +75,14 @@ import tessera.core.TesseraAccents
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraTheme
 import tessera.core.ThemeMode
+import tessera.core.ViewSize
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** The settings pages, listed on the first page as in Windows Phone's settings. */
 internal enum class Category(val title: String, val summary: String) {
     StartTheme("start+theme", "background, accent color"),
+    Display("display", "view size"),
     DateTime("date+time", "clock format"),
     LockScreen("lock screen", "Tessera's lock screen on every wake"),
     NotificationsActions("notifications+actions", "quick actions, contact photos from whatsapp"),
@@ -107,6 +110,7 @@ private fun SettingsApp() {
     when (open) {
         null -> CategoryList(onOpen = { open = it })
         Category.StartTheme -> StartThemePage()
+        Category.Display -> DisplayPage()
         Category.DateTime -> DateTimePage()
         Category.LockScreen -> LockScreenPage()
         Category.NotificationsActions -> NotificationsActionsPage()
@@ -289,6 +293,63 @@ private fun SystemBarsPage() {
                 "With the navigation bar off, Android's own stays, and Tessera draws only the status bar and action center. " +
                 "The volume bar replaces Android's volume panel when you press the volume keys.",
         )
+    }
+}
+
+@Composable
+internal fun DisplayPage() {
+    val store = rememberStore()
+    val size = TesseraTheme.settings.viewSize
+    SettingsPage(Category.Display.title) {
+        SectionLabel("view size")
+        Option("small", size == ViewSize.Small, "more tiles on the start screen") { store.setViewSize(ViewSize.Small) }
+        Option("medium", size == ViewSize.Medium, null) { store.setViewSize(ViewSize.Medium) }
+        Option("large", size == ViewSize.Large, "bigger tiles, easier to read") { store.setViewSize(ViewSize.Large) }
+        ViewSizePreview(size)
+        Footnote("View size changes how many tiles fit across the start screen; tiles and their text grow or shrink with it.")
+    }
+}
+
+/** The start screen in miniature: a medium, two small and a wide tile, at the chosen size. */
+@Composable
+private fun ViewSizePreview(size: ViewSize) {
+    val accent = TesseraTheme.colors.accent
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val columns = size.columns(minOf(configuration.screenWidthDp, configuration.screenHeightDp) - 24f)
+    androidx.compose.foundation.Canvas(
+        Modifier
+            .padding(top = 16.dp)
+            .fillMaxWidth(0.6f)
+            .aspectRatio(0.75f),
+    ) {
+        val cell = this.size.width / columns
+        val gap = cell * 0.08f
+        // A start screen's usual mix: mediums, a block of four smalls, wides.
+        val m = 2 to 2
+        val s = 1 to 1
+        val w = 4 to 2
+        val sizes = listOf(m, m, s, s, s, s, w, m, m, m, s, s, s, s, w, m, m, w, m, m)
+        val heights = IntArray(columns)
+        sizes.forEach { (w, h) ->
+            val width = w.coerceAtMost(columns)
+            // First place from the top where it fits, left to right.
+            var bestCol = 0
+            var bestRow = Int.MAX_VALUE
+            for (c in 0..(columns - width)) {
+                val r = (c until c + width).maxOf { heights[it] }
+                if (r < bestRow) { bestRow = r; bestCol = c }
+            }
+            val col = bestCol
+            for (c in col until col + width) heights[c] = bestRow + h
+            val top = bestRow * cell
+            if (top + h * cell <= this.size.height + 0.5f) {
+                drawRect(
+                    color = accent,
+                    topLeft = androidx.compose.ui.geometry.Offset(col * cell + gap / 2, top + gap / 2),
+                    size = androidx.compose.ui.geometry.Size(width * cell - gap, h * cell - gap),
+                )
+            }
+        }
     }
 }
 

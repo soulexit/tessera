@@ -27,6 +27,17 @@ enum class ThemeMode { Dark, Light, FollowPhone }
 /** How the status bar shows the battery: its icon, the percentage, or both. */
 enum class BatteryStyle { Icon, Percent, Both }
 
+/**
+ * How big the start screen's tiles are: on a phone, small fits 8 small tiles across, medium 6
+ * (Tessera's own size), large 4. Wider screens get two more columns at each size.
+ */
+enum class ViewSize(private val extraColumns: Int) {
+    Small(2), Medium(0), Large(-2);
+
+    /** Start screen columns for a screen [widthDp] wide (less its margins). */
+    fun columns(widthDp: Float): Int = (if (widthDp < 400f) 6 else 8) + extraColumns
+}
+
 /** Settings every Tessera app shares, owned by the Tessera Settings app. */
 @Immutable
 data class TesseraSharedSettings(
@@ -38,6 +49,7 @@ data class TesseraSharedSettings(
     /** Whether Tessera's navigation bar vibrates when a button is touched. */
     val navBarVibration: Boolean = true,
     val batteryStyle: BatteryStyle = BatteryStyle.Icon,
+    val viewSize: ViewSize = ViewSize.Medium,
     /** Whether the volume keys show Tessera's volume bar instead of Android's (needs the system bars). */
     val volumeBar: Boolean = true,
     /** Whether other apps show Tessera's white glyphs (their logo, or what they are) instead of their own icons. */
@@ -96,6 +108,7 @@ object TesseraSettings {
     const val KEY_PIN_SET = "pin_set"
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
     const val KEY_BATTERY_STYLE = "battery_style"
+    const val KEY_VIEW_SIZE = "view_size"
     const val KEY_LOCK_SCREEN = "lock_screen"
     const val KEY_QUICK_ACTIONS = "quick_actions"
     const val KEY_QUICK_ACTION_ROWS = "quick_action_rows"
@@ -176,6 +189,9 @@ object TesseraSettings {
             batteryStyle = values[KEY_BATTERY_STYLE]
                 ?.let { name -> BatteryStyle.entries.firstOrNull { it.name == name } }
                 ?: Defaults.batteryStyle,
+            viewSize = values[KEY_VIEW_SIZE]
+                ?.let { name -> ViewSize.entries.firstOrNull { it.name == name } }
+                ?: ViewSize.Medium,
             lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,
             quickActions = values[KEY_QUICK_ACTIONS]?.split(',')?.filter { it.isNotBlank() } ?: Defaults.quickActions,
             quickActionRows = values[KEY_QUICK_ACTION_ROWS]?.toIntOrNull()

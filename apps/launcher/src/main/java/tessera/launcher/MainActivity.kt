@@ -458,7 +458,10 @@ class MainActivity : ComponentActivity() {
                                 // "All apps" in the narrow strip that's left, at the top. Portrait is unchanged.
                                 val configuration = LocalConfiguration.current
                                 val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                                val portraitCell = (minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp - 24.dp) / 6
+                                // View size (Settings > display) sets the columns; landscape keeps portrait's tile size.
+                                val portraitWidth = minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp - 24.dp
+                                val portraitColumns = TesseraTheme.settings.viewSize.columns(portraitWidth.value)
+                                val portraitCell = portraitWidth / portraitColumns
                                 val allAppsLink: @Composable () -> Unit = {
                                     Text(
                                         text = "All apps →",
@@ -481,7 +484,7 @@ class MainActivity : ComponentActivity() {
                                     CompositionLocalProvider(LocalTileBackdrop provides tileBackdrop) {
                                         TileGrid(
                                             modifier = if (landscape) Modifier.width(portraitCell * 12 + 24.dp) else Modifier,
-                                            columns = if (landscape) 12 else null,
+                                            columns = if (landscape) portraitColumns * 2 else portraitColumns,
                                             cellSize = if (landscape) portraitCell else null,
                                             tiles = allTiles,
                                             editingTileId = editingTileId,

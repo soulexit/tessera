@@ -34,6 +34,16 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.outputs.dir(layout.buildDirectory.dir("tessera-renders"))
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -53,4 +63,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(project(":tessera-testing"))
+    testImplementation("org.robolectric:robolectric:4.13")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

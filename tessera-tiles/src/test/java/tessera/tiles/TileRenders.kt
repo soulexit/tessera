@@ -27,6 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tessera.core.TesseraAccents
 import tessera.core.TesseraIcons
+import tessera.core.ViewSize
 import tessera.testing.TesseraRender
 
 // Run with ./gradlew render; images land in tessera-tiles/build/tessera-renders/.
@@ -51,6 +52,16 @@ class TileRenders {
         TileData("maps", "Maps", TileSize.Medium, TesseraIcons.Maps, accentOverride = TesseraAccents.Emerald.color,
             animation = TileAnimation.None),
     )
+
+    // Settings > display > view size: 8, 6 (today's) and 4 small tiles across a phone.
+    @Test
+    fun viewSizes() {
+        ViewSize.entries.forEach { size ->
+            tessera.render("view-size-${size.name.lowercase()}") {
+                TileGrid(tiles = sampleTiles, columns = size.columns(336f))
+            }
+        }
+    }
 
     @Test
     fun sizes() {
