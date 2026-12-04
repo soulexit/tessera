@@ -138,7 +138,7 @@ fun Tile(
             }
             .onGloballyPositioned { tileInRoot = it.positionInRoot(); rootSize = it.findRootCoordinates().size }
             .clipToBounds()
-            .then(tileBackground(tileColor, ownColor = data.accentOverride != null, backdrop, { tileInRoot }, { rootSize }))
+            .then(tileBackground(tileColor, showsPhoto = data.photoThrough ?: (data.accentOverride == null), backdrop, { tileInRoot }, { rootSize }))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -337,14 +337,14 @@ private fun TileBack(
 // The tile's own colour, or a window onto the start screen's photo (see TileBackdrop).
 private fun tileBackground(
     color: Color,
-    ownColor: Boolean,
+    showsPhoto: Boolean,
     backdrop: TileBackdrop?,
     position: () -> Offset,
     root: () -> IntSize,
 ): Modifier = when {
     backdrop == null -> Modifier.background(color)
     !backdrop.throughTiles -> Modifier.background(color.copy(alpha = color.alpha * backdrop.tileAlpha))
-    ownColor -> Modifier.background(color)
+    !showsPhoto -> Modifier.background(color)
     else -> Modifier.drawBehind {
         val image = backdrop.image
         val screen = root()

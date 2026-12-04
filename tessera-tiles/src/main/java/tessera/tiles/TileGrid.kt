@@ -38,7 +38,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -66,6 +70,8 @@ fun TileGrid(
     onRemoveTile: (TileData) -> Unit = {},
     onResizeTile: (TileData) -> Unit = {},
     onChangeAnimation: (TileData) -> Unit = {},
+    /** Opens the tile's background choice (photo, accent or a colour); shows a fourth edit button when set. */
+    onChangeBackground: ((TileData) -> Unit)? = null,
     /** Moves a tile to [toIndex] in [tiles]; set it to let tiles be dragged around (hold, then drag). */
     onMoveTile: ((tile: TileData, toIndex: Int) -> Unit)? = null,
     endContent: @Composable (() -> Unit)? = null,
@@ -171,31 +177,43 @@ fun TileGrid(
                             .zIndex(if (dragged) 1f else 0f)
                             .then(
                                 if (onMoveTile == null) Modifier else Modifier.pointerInput(placed.tile.id) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            val tile = currentTiles.firstOrNull { it.id == placed.tile.id } ?: return@detectDragGesturesAfterLongPress
-                                            if (launchingId != null) return@detectDragGesturesAfterLongPress
-                                            onTileLongClick(tile)
-                                            val at = currentPlacement.firstOrNull { it.tile.id == tile.id } ?: return@detectDragGesturesAfterLongPress
-                                            dragTopLeft = with(localDensity) {
-                                                Offset((SIDE_MARGIN + cellSize * at.col).toPx(), (EDIT_TOP_ROOM + cellSize * at.row).toPx())
+                                    // Hold, then drag (without lifting). Once the hold is recognised the grid
+                                    // takes the rest of the touch first, so the tile doesn't also see a tap on
+                                    // release (which would leave edit mode again).
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                                        val tile = currentTiles.firstOrNull { it.id == placed.tile.id } ?: return@awaitEachGesture
+                                        if (launchingId != null) return@awaitEachGesture
+                                        onTileLongClick(tile)
+                                        val at = currentPlacement.firstOrNull { it.tile.id == tile.id } ?: return@awaitEachGesture
+                                        dragTopLeft = with(localDensity) {
+                                            Offset((SIDE_MARGIN + cellSize * at.col).toPx(), (EDIT_TOP_ROOM + cellSize * at.row).toPx())
+                                        }
+                                        dragging = tile.id
+                                        try {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val change = event.changes.firstOrNull { it.id == held.id } ?: break
+                                                if (!change.pressed) {
+                                                    change.consume()
+                                                    break
+                                                }
+                                                val amount = change.positionChange()
+                                                if (amount == Offset.Zero) continue
+                                                change.consume()
+                                                dragTopLeft += amount
+                                                val moving = currentPlacement.firstOrNull { it.tile.id == tile.id } ?: continue
+                                                val target = with(localDensity) {
+                                                    targetIndex(currentPlacement, moving, dragTopLeft, cellSize.toPx(), SIDE_MARGIN.toPx(), EDIT_TOP_ROOM.toPx())
+                                                }
+                                                val from = currentTiles.indexOfFirst { it.id == tile.id }
+                                                if (target != null && target != from) currentOnMove?.invoke(moving.tile, target)
                                             }
-                                            dragging = tile.id
-                                        },
-                                        onDrag = { change, amount ->
-                                            val id = dragging ?: return@detectDragGesturesAfterLongPress
-                                            change.consume()
-                                            dragTopLeft += amount
-                                            val moving = currentPlacement.firstOrNull { it.tile.id == id } ?: return@detectDragGesturesAfterLongPress
-                                            val target = with(localDensity) {
-                                                targetIndex(currentPlacement, moving, dragTopLeft, cellSize.toPx(), SIDE_MARGIN.toPx(), EDIT_TOP_ROOM.toPx())
-                                            }
-                                            val from = currentTiles.indexOfFirst { it.id == id }
-                                            if (target != null && target != from) currentOnMove?.invoke(moving.tile, target)
-                                        },
-                                        onDragEnd = { dragging = null },
-                                        onDragCancel = { dragging = null },
-                                    )
+                                        } finally {
+                                            dragging = null
+                                        }
+                                    }
                                 },
                             )
                             // Separate layers: the turnstile pivots on the screen's left edge,
@@ -232,6 +250,11 @@ fun TileGrid(
                         Modifier.offset(x - half, y - half),
                         enabled = tileHasLiveContent(tile),
                     ) { onChangeAnimation(tile) }
+                    if (onChangeBackground != null) {
+                        EditButton(TesseraIcons.Color, "background", Modifier.offset(x - half, y + height - half)) {
+                            onChangeBackground(tile)
+                        }
+                    }
                 }
             }
             if (endContent != null) {

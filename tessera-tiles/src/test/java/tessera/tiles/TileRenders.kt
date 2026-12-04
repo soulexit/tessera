@@ -105,7 +105,7 @@ class TileRenders {
 
     @Test
     fun editMode() {
-        tessera.render("tile-edit-mode") { TileGrid(tiles = sampleTiles, editingTileId = "calendar") }
+        tessera.render("tile-edit-mode") { TileGrid(tiles = sampleTiles, editingTileId = "calendar", onChangeBackground = {}) }
     }
 
     @Test

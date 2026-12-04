@@ -148,6 +148,8 @@ class MainActivity : ComponentActivity() {
                 val layoutStore = remember { TileLayoutStore(context) }
                 var layoutRevision by remember { mutableStateOf(0) }
                 var editingTileId by remember { mutableStateOf<String?>(null) }
+                // The tile whose background is being chosen (from its edit button), if any.
+                var colorTileId by remember { mutableStateOf<String?>(null) }
                 BackHandler(enabled = editingTileId != null) { editingTileId = null }
                 var nextEventText by remember { mutableStateOf<String?>(null) }
                 var missedCalls by remember { mutableStateOf<MissedCalls?>(null) }
@@ -363,6 +365,7 @@ class MainActivity : ComponentActivity() {
                                                 layoutStore.setSize(tile.id, nextTileSize(tile.size))
                                                 layoutRevision++
                                             },
+                                            onChangeBackground = { tile -> colorTileId = tile.id },
                                             onMoveTile = { tile, toIndex ->
                                                 val ids = allTiles.map { it.id }.toMutableList()
                                                 ids.remove(tile.id)
@@ -443,6 +446,21 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
+
+                    colorTileId?.let { id ->
+                        val tile = allTiles.firstOrNull { it.id == id }
+                        TileColorPage(
+                            tileLabel = tile?.label ?: "start",
+                            current = layoutStore.background(id),
+                            photoThroughTiles = startPhoto != null && settings.startBackground == StartBackground.PhotoThroughTiles,
+                            onChoose = { choice ->
+                                layoutStore.setBackground(id, choice)
+                                layoutRevision++
+                                colorTileId = null
+                            },
+                            onClose = { colorTileId = null },
+                        )
                     }
 
                     if (locked && !shellRunning) {

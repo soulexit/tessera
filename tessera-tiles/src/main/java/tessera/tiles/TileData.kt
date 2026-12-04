@@ -18,6 +18,11 @@ data class TileData(
     val frontTitle: String? = null,
     val frontSubtitle: String? = null,
     val animation: TileAnimation = TileAnimation.Flip,
+    /**
+     * Whether the start photo shows through this tile (with a [TileBackdrop] that's [TileBackdrop.throughTiles]):
+     * true always, false never (a solid colour), null the default (accent tiles do, own-colour tiles don't).
+     */
+    val photoThrough: Boolean? = null,
 )
 
 // How a tile with live content alternates between its front and back.

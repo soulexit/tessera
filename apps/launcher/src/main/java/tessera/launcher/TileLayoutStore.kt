@@ -1,6 +1,7 @@
 package tessera.launcher
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import tessera.tiles.TileAnimation
 import tessera.tiles.TileData
 import tessera.tiles.TileSize
@@ -14,7 +15,31 @@ class TileLayoutStore(context: Context) {
             ?.let { name -> TileSize.entries.firstOrNull { it.name == name } }
         val animation = prefs.getString("anim_${tile.id}", null)
             ?.let { name -> TileAnimation.entries.firstOrNull { it.name == name } }
-        return tile.copy(size = size ?: tile.size, animation = animation ?: tile.animation)
+        val sized = tile.copy(size = size ?: tile.size, animation = animation ?: tile.animation)
+        return when (val choice = background(tile.id)) {
+            null -> sized
+            TileBackgroundChoice.Photo -> sized.copy(photoThrough = true)
+            TileBackgroundChoice.Accent -> sized.copy(accentOverride = null, photoThrough = false)
+            is TileBackgroundChoice.Fixed -> sized.copy(accentOverride = Color(choice.argb), photoThrough = false)
+        }
+    }
+
+    /** The tile's chosen background, or null for its own. */
+    fun background(tileId: String): TileBackgroundChoice? = when (val value = prefs.getString("bg_$tileId", null)) {
+        null -> null
+        "photo" -> TileBackgroundChoice.Photo
+        "accent" -> TileBackgroundChoice.Accent
+        else -> value.toIntOrNull()?.let { TileBackgroundChoice.Fixed(it) }
+    }
+
+    fun setBackground(tileId: String, choice: TileBackgroundChoice?) {
+        val value = when (choice) {
+            null -> null
+            TileBackgroundChoice.Photo -> "photo"
+            TileBackgroundChoice.Accent -> "accent"
+            is TileBackgroundChoice.Fixed -> choice.argb.toString()
+        }
+        prefs.edit().apply { if (value == null) remove("bg_$tileId") else putString("bg_$tileId", value) }.apply()
     }
 
     fun setSize(tileId: String, size: TileSize) {
@@ -34,7 +59,7 @@ class TileLayoutStore(context: Context) {
     }
 
     fun forget(tileId: String) {
-        prefs.edit().remove("size_$tileId").remove("anim_$tileId").apply()
+        prefs.edit().remove("size_$tileId").remove("anim_$tileId").remove("bg_$tileId").apply()
     }
 
     /** Tile ids in the order the user arranged them; tiles not in it keep their place after these. */

@@ -44,6 +44,7 @@ object TesseraIcons {
     @DrawableRes val Brightness = R.drawable.ic_tessera_brightness
     @DrawableRes val History = R.drawable.ic_tessera_history
     @DrawableRes val Recents = R.drawable.ic_tessera_recents
+    @DrawableRes val Color = R.drawable.ic_tessera_color
     @DrawableRes val Alarm = R.drawable.ic_tessera_alarm
     @DrawableRes val Reset = R.drawable.ic_tessera_reset
     @DrawableRes val Flag = R.drawable.ic_tessera_flag
@@ -95,6 +96,7 @@ object TesseraIcons {
         "Brightness" to Brightness,
         "History" to History,
         "Recents" to Recents,
+        "Color" to Color,
         "Alarm" to Alarm,
         "Reset" to Reset,
         "Flag" to Flag,
