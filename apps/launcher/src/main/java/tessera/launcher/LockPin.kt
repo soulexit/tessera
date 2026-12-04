@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import java.security.MessageDigest
 import java.security.SecureRandom
+import tessera.core.TesseraSettings
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -47,10 +48,17 @@ object LockPin {
             .putInt(KEY_FAILURES, 0)
             .putLong(KEY_PAUSED_UNTIL, 0)
             .commit()
+        report(context)
     }
 
     fun clear(context: Context) {
         prefs(context).edit().clear().commit()
+        report(context)
+    }
+
+    /** Tells Tessera Settings whether a PIN is set (only that, never the PIN), for its PIN switch. */
+    fun report(context: Context) {
+        TesseraSettings.write(context, TesseraSettings.KEY_PIN_SET, isSet(context).toString())
     }
 
     /** The PIN's length, for unlocking without ok; null if unknown. */

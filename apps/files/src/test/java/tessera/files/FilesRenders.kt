@@ -7,8 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipeLeft
 import java.io.File
 import java.nio.file.Files
 import org.junit.Rule
@@ -44,7 +46,7 @@ class FilesRenders {
     @Composable
     private fun Folder(selecting: Boolean) {
         var menu by remember { mutableStateOf<String?>(null) }
-        val entries = FileStore.list(dir, FileSort.Name)!!
+        val entries = FileStore.list(dir, SortOrder(FileSort.Name))!!
         TesseraPage(appTitle = APP_TITLE, title = "download", appBar = {
             if (selecting) {
                 TesseraAppBarButton(TesseraIcons.Share, "share") {}
@@ -97,4 +99,28 @@ class FilesRenders {
             }
         }
     } }
+
+    // Two made-up pictures, to swipe between.
+    private val pictures: List<File> = listOf(0xFF1E6FD9.toInt() to "sky.png", 0xFFE0A030.toInt() to "sand.png").map { (color, name) ->
+        File(dir, name).apply {
+            val bitmap = android.graphics.Bitmap.createBitmap(400, 300, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(bitmap).apply {
+                drawColor(color)
+                drawCircle(200f, 150f, 80f, android.graphics.Paint().apply { this.color = 0xFFFFFFFF.toInt() })
+            }
+            outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun viewer() { tessera.render("files-viewer", settleMs = 1500) {
+        ImageViewer(pictures, start = 0, onClose = {}, onShare = {}, onDelete = {}, onOpenWith = {}, onDetails = {})
+    } }
+
+    @Test fun viewerSwipe() {
+        tessera.filmstrip("files-viewer-swipe", durationMs = 400, frames = 5, trigger = {
+            tessera.compose.onNodeWithTag("pictures").performTouchInput { swipeLeft() }
+        }) {
+            ImageViewer(pictures, start = 0, onClose = {}, onShare = {}, onDelete = {}, onOpenWith = {}, onDetails = {})
+        }
+    }
 }

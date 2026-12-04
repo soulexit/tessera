@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +47,7 @@ import tessera.core.TesseraTheme
 
 /**
  * A full-screen page: small uppercase app title, large lowercase page title, your content,
- * and an optional app bar at the bottom.
+ * and an optional app bar at the bottom, with [appBarMenu] items under its buttons when expanded.
  */
 @Composable
 fun TesseraPage(
@@ -52,6 +55,7 @@ fun TesseraPage(
     title: String,
     titleMaxLines: Int = 1,
     appBar: (@Composable RowScope.() -> Unit)? = null,
+    appBarMenu: List<TesseraMenuItem> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -81,16 +85,19 @@ fun TesseraPage(
             modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
         content()
-        if (appBar != null) TesseraAppBar(appBar)
+        if (appBar != null || appBarMenu.isNotEmpty()) TesseraAppBar(appBar ?: {}, appBarMenu)
     }
 }
 
 private val LocalAppBarExpanded = compositionLocalOf { false }
 private val LocalAppBarCollapse = compositionLocalOf { {} }
 
-/** Bottom app bar: icon buttons only; the ••• button reveals their labels. Put [TesseraAppBarButton]s in it. */
+/**
+ * Bottom app bar: icon buttons; the ••• button reveals their labels and the [menu] items (lowercase
+ * text actions, as Windows Phone's app bar menu). Put [TesseraAppBarButton]s in it.
+ */
 @Composable
-fun TesseraAppBar(buttons: @Composable RowScope.() -> Unit) {
+fun TesseraAppBar(buttons: @Composable RowScope.() -> Unit, menu: List<TesseraMenuItem> = emptyList()) {
     var expanded by remember { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }
 
@@ -104,13 +111,32 @@ fun TesseraAppBar(buttons: @Composable RowScope.() -> Unit) {
             LocalAppBarExpanded provides expanded,
             LocalAppBarCollapse provides { expanded = false },
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 7.dp, bottom = if (expanded) 10.dp else 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
-                content = buttons,
-            )
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 7.dp, bottom = if (expanded) 10.dp else 7.dp)
+                        // Room for the dots when the bar has no buttons.
+                        .heightIn(min = 34.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+                    content = buttons,
+                )
+                if (expanded) {
+                    menu.forEach { item ->
+                        Text(
+                            text = item.label,
+                            fontFamily = TesseraFontFamily,
+                            fontSize = 20.sp,
+                            color = if (item.enabled) TesseraTheme.colors.textPrimary else TesseraTheme.colors.textTertiary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = item.enabled) { expanded = false; item.onClick() }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                    if (menu.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                }
+            }
         }
         Row(
             modifier = Modifier

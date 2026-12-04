@@ -182,6 +182,10 @@ private fun StartThemePage() {
         }
         SwitchRow("darken photo", settings.darkenStartPhoto) { store.setDarkenStartPhoto(it) }
 
+        SectionLabel("app icons")
+        SwitchRow("metro glyphs for other apps", settings.appGlyphs) { store.setAppGlyphs(it) }
+        Footnote("Popular apps show their logo and the phone's own apps what they are, in white on the accent color, on start and in the app list. Off: their own icons.")
+
         SectionLabel("accent color")
         Text(
             text = selected?.name?.lowercase() ?: "custom",
@@ -403,11 +407,19 @@ private fun LockScreenPage() {
         SwitchRow("darken photo", settings.darkenLockPhoto) { store.setDarkenLockPhoto(it) }
 
         SectionLabel("PIN")
-        SwitchRow("unlock without pressing ok", settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }
-        ActionLink("set, change or remove PIN") {
+        // The launcher keeps the PIN and asks for the current one before changing or removing it.
+        fun pinSetup(action: String) {
             runCatching {
-                context.startActivity(Intent().setClassName("tessera.launcher", "tessera.launcher.PinSetupActivity"))
+                context.startActivity(
+                    Intent().setClassName("tessera.launcher", "tessera.launcher.PinSetupActivity")
+                        .putExtra("tessera.extra.PIN_ACTION", action),
+                )
             }.onFailure { Toast.makeText(context, "Needs Tessera's launcher", Toast.LENGTH_SHORT).show() }
+        }
+        SwitchRow("PIN", settings.pinSet) { on -> pinSetup(if (on) "set" else "remove") }
+        if (settings.pinSet) {
+            SwitchRow("unlock without pressing ok", settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }
+            ActionLink("change PIN") { pinSetup("change") }
         }
 
         if (!barsOn) {

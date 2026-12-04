@@ -36,7 +36,21 @@ data class FileEntry(
 /** A place files live: the phone's own storage or a memory card. */
 data class StorageRoot(val name: String, val dir: File, val removable: Boolean)
 
-enum class FileSort(val label: String) { Name("name"), Date("date"), Size("size"), Type("type") }
+enum class FileSort(val label: String, val reverseLabel: String) {
+    Name("name (a to z)", "name (z to a)"),
+    Date("date (newest first)", "date (oldest first)"),
+    Size("size (largest first)", "size (smallest first)"),
+    Type("type (a to z)", "type (z to a)"),
+}
+
+/** A sort and its direction; [reversed] flips the usual order (folders still come first). */
+data class SortOrder(val sort: FileSort, val reversed: Boolean = false) {
+    val label: String get() = if (reversed) sort.reverseLabel else sort.label
+
+    companion object {
+        val all = FileSort.entries.flatMap { listOf(SortOrder(it), SortOrder(it, reversed = true)) }
+    }
+}
 
 private val ARCHIVES = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "apk")
 
@@ -79,17 +93,18 @@ object FileStore {
         .filter { it.second.isDirectory }
 
     /** A folder's contents, folders first, hidden files left out. Null if it can't be read. */
-    fun list(dir: File, sort: FileSort): List<FileEntry>? {
+    fun list(dir: File, order: SortOrder): List<FileEntry>? {
+        val sort = order.sort
         val files = dir.listFiles() ?: return null
         val entries = files.filter { !it.name.startsWith('.') }.map { FileEntry(it) }
         val byName = compareBy<FileEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-        val order = when (sort) {
+        val within = when (sort) {
             FileSort.Name -> byName
             FileSort.Date -> compareByDescending<FileEntry> { it.modified }.then(byName)
             FileSort.Size -> compareByDescending<FileEntry> { if (it.isFolder) it.children.toLong() else it.size }.then(byName)
             FileSort.Type -> compareBy<FileEntry> { extension(it.name) }.then(byName)
         }
-        return entries.sortedWith(compareByDescending<FileEntry> { it.isFolder }.then(order))
+        return entries.sortedWith(compareByDescending<FileEntry> { it.isFolder }.then(if (order.reversed) within.reversed() else within))
     }
 
     /** The newest files anywhere on the phone (needs access to all files). */

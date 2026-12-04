@@ -36,6 +36,8 @@ class SettingsStore(private val context: Context) {
 
     fun setAlarmSound(uri: String?) = put(TesseraSettings.KEY_ALARM_SOUND, uri.orEmpty())
 
+    fun setAppGlyphs(on: Boolean) = put(TesseraSettings.KEY_APP_GLYPHS, on.toString())
+
     fun setVolumeBar(on: Boolean) = put(TesseraSettings.KEY_VOLUME_BAR, on.toString())
 
     fun setNavBarVibration(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR_VIBRATION, on.toString())

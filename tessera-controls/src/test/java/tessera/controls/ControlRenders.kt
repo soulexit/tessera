@@ -423,4 +423,38 @@ class ControlRenders {
             tessera.compose.onNodeWithContentDescription("more volumes").performClick()
         }) { VolumeBarSample(startExpanded = false, media = true) }
     }
+
+    @Composable
+    private fun SoundPickerSample() {
+        var selected by remember { mutableStateOf("2") }
+        TesseraSoundPickerPage(
+            appTitle = "SETTINGS",
+            title = "ringtone",
+            sounds = listOf("none" to "", "Atomic Bell" to "1", "Beep Once" to "2", "Chime Time" to "3", "Over the Horizon" to "4")
+                .map { TesseraOption(it.first, it.second) },
+            selected = selected,
+            onSelect = { selected = it },
+            onSave = {},
+            onCancel = {},
+            previewUri = { null },
+        )
+    }
+
+    @Test fun soundPicker() { tessera.render("sound-picker") { SoundPickerSample() } }
+
+    @Test fun appBarMenu() {
+        tessera.filmstrip("app-bar-menu", durationMs = 300, frames = 4, trigger = {
+            tessera.compose.onNodeWithContentDescription("more").performClick()
+        }) {
+            TesseraPage(
+                appTitle = "FILES",
+                title = "download",
+                appBar = {
+                    TesseraAppBarButton(TesseraIcons.Share, "share") {}
+                    TesseraAppBarButton(TesseraIcons.Delete, "delete") {}
+                },
+                appBarMenu = listOf(TesseraMenuItem("select all") {}, TesseraMenuItem("select none", enabled = false) {}),
+            ) { Box(Modifier.weight(1f)) }
+        }
+    }
 }

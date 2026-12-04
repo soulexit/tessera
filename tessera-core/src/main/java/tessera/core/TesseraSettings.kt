@@ -34,6 +34,10 @@ data class TesseraSharedSettings(
     val navBarVibration: Boolean = true,
     /** Whether the volume keys show Tessera's volume bar instead of Android's (needs the system bars). */
     val volumeBar: Boolean = true,
+    /** Whether other apps show Tessera's white glyphs (their logo, or what they are) instead of their own icons. */
+    val appGlyphs: Boolean = true,
+    /** Whether a Tessera PIN is set (the launcher keeps the PIN itself and reports this). */
+    val pinSet: Boolean = false,
     /** The alarm sound (a ringtone or file URI), or null for the phone's; Clock & Alarms and Tessera Settings share it. */
     val alarmSound: String? = null,
     /** Whether Tessera's lock screen shows each time the screen wakes (needs the system bars). */
@@ -82,6 +86,8 @@ object TesseraSettings {
     const val KEY_NAV_BAR = "nav_bar"
     const val KEY_VOLUME_BAR = "volume_bar"
     const val KEY_ALARM_SOUND = "alarm_sound"
+    const val KEY_APP_GLYPHS = "app_glyphs"
+    const val KEY_PIN_SET = "pin_set"
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
     const val KEY_LOCK_SCREEN = "lock_screen"
     const val KEY_QUICK_ACTIONS = "quick_actions"
@@ -99,7 +105,7 @@ object TesseraSettings {
     const val CHANGE_PERMISSION = "tessera.permission.CHANGE_SETTINGS"
 
     /** The settings other Tessera apps may change (the rest only Tessera Settings changes). */
-    val WRITABLE_KEYS = setOf(KEY_WHATSAPP_PHOTOS, KEY_CLOCK_FORMAT, KEY_LOCK_BACKGROUND, KEY_ALARM_SOUND)
+    val WRITABLE_KEYS = setOf(KEY_WHATSAPP_PHOTOS, KEY_CLOCK_FORMAT, KEY_LOCK_BACKGROUND, KEY_ALARM_SOUND, KEY_PIN_SET)
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -128,6 +134,8 @@ object TesseraSettings {
                 ?: Defaults.themeMode,
             navBar = values[KEY_NAV_BAR]?.toBooleanStrictOrNull() ?: Defaults.navBar,
             volumeBar = values[KEY_VOLUME_BAR]?.toBooleanStrictOrNull() ?: Defaults.volumeBar,
+            appGlyphs = values[KEY_APP_GLYPHS]?.toBooleanStrictOrNull() ?: Defaults.appGlyphs,
+            pinSet = values[KEY_PIN_SET]?.toBooleanStrictOrNull() ?: Defaults.pinSet,
             alarmSound = values[KEY_ALARM_SOUND]?.takeIf { it.isNotEmpty() },
             navBarVibration = values[KEY_NAV_BAR_VIBRATION]?.toBooleanStrictOrNull() ?: Defaults.navBarVibration,
             lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,

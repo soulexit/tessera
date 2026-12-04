@@ -8,7 +8,7 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 | Path | What it is |
 |---|---|
 | `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, `TesseraQuickActions` (action center catalog), `TesseraBackgrounds`, phone shell pieces: `TesseraStatusBar`, `TesseraVolumeBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
-| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraPanorama`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraContextMenu`, `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
+| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraPanorama`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraContextMenu`, `TesseraSoundPickerPage`, `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
 | `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile; `TileBackdrop` for photo backgrounds |
 | `tessera-contacts` | `Contacts` (contacts, favourites, number lookup, WhatsApp check), `CallHistory`, `ContactPhoto`: shared by People and Phone |
 | `tessera-weather` | `WeatherScene` (animated skies), `Forecast`, `OpenMeteo` (forecast and place search, no key), `SharedWeather` (the Weather app's forecast for the launcher's tile and lock screen) |
@@ -94,6 +94,7 @@ newer Android; an Android 10 phone crashed on one (`ContentProvider.requireConte
 
 ## Gotchas we hit
 
+- **Other apps' glyphs live in the launcher.** `AppGlyphs` maps packages to a white glyph: Tessera's own, popular apps' logos (Simple Icons, `ic_brand_*`), then Fluent glyphs for the phone's own apps by their Android role. Add brands there, not to `TesseraIcons`.
 - **Icons fill their box.** `TesseraIcons` are Fluent UI System Icons on a 24×24 grid: filled for tiles and apps, outlined for actions. They fill the size you give them, so keep them modest (about 40dp on a medium tile, 18–20dp in bars and lists). Add new icons from the same set and list them in `TesseraIcons.all`.
 - **Taps outside a parent's bounds are ignored.** A child drawn beyond its parent (like tile corner buttons) only receives taps inside the parent's area, so make the parent cover it.
 - **Overlapping siblings swallow taps.** Only the topmost sibling under the finger gets the touch; disable full-width overlays when they're not needed.

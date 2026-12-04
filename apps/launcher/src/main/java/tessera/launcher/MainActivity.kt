@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -174,6 +175,13 @@ class MainActivity : ComponentActivity() {
                     onDispose { context.unregisterReceiver(receiver) }
                 }
                 val apps = remember(appsRevision) { getInstalledApps(context) }
+                // White glyphs for other apps too (Tessera Settings can turn them off); Tessera's own always.
+                val glyphsOn = TesseraTheme.settings.appGlyphs
+                val glyphs by produceState<Map<String, Int>>(TESSERA_GLYPHS, apps, glyphsOn) {
+                    value = if (!glyphsOn) TESSERA_GLYPHS else withContext(Dispatchers.IO) {
+                        AppGlyphs.load(context, apps.map { it.packageName })
+                    }
+                }
                 val recentStore = remember { RecentAppsStore(context) }
                 var recentRevision by remember { mutableStateOf(0) }
                 val recentApps = remember(apps, recentRevision) {
@@ -340,7 +348,7 @@ class MainActivity : ComponentActivity() {
                     demoTiles.filterNot { layoutStore.isRemoved(it.id) }.mapNotNull { it.packageName }.toSet()
                 }
 
-                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm, livePhotos, livePeople, weather) {
+                val allTiles = remember(pinnedRevision, layoutRevision, apps, glyphs, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm, livePhotos, livePeople, weather) {
                     val pinnedPackages = pinnedStore.getPinnedPackages()
                     val pinnedTiles = pinnedPackages.mapNotNull { pkg ->
                         if (pkg in demoPackages) return@mapNotNull null
@@ -349,9 +357,9 @@ class MainActivity : ComponentActivity() {
                             id = "pinned_$pkg",
                             label = app.label,
                             size = TileSize.Medium,
-                            // Tessera's own apps get their white glyph, like the built-in tiles; others their icon.
-                            iconRes = TESSERA_GLYPHS[pkg] ?: 0,
-                            iconDrawable = if (pkg in TESSERA_GLYPHS) null else app.icon,
+                            // A white glyph where there's one, like the built-in tiles; otherwise the app's icon.
+                            iconRes = glyphs[pkg] ?: 0,
+                            iconDrawable = if (pkg in glyphs) null else app.icon,
                             packageName = pkg,
                         )
                     }
@@ -567,6 +575,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 AppListScreen(
                                     apps = apps,
+                                    glyphs = glyphs,
                                     recentApps = recentApps,
                                     onAppClick = { app ->
                                         val launchIntent = context.packageManager

@@ -157,6 +157,8 @@ class NavBarService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Tessera Settings shows a PIN switch; keep what it knows in step (e.g. after reinstalling it).
+        Thread { LockPin.report(this) }.start()
         _running.value = true
         TesseraNotificationService.rebindIfNeeded(this)
         monitor.start()

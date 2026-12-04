@@ -41,7 +41,7 @@ class PinSetupActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             TesseraTheme {
-                PinSetup(onDone = { message ->
+                PinSetup(action = intent.getStringExtra(EXTRA_ACTION), onDone = { message ->
                     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     finish()
                 })
@@ -49,6 +49,9 @@ class PinSetupActivity : ComponentActivity() {
         }
     }
 }
+
+/** Which step to open on: "set", "change" or "remove"; without it, a menu when a PIN is set. */
+const val EXTRA_ACTION = "tessera.extra.PIN_ACTION"
 
 private sealed interface Step {
     data object Menu : Step
@@ -59,10 +62,21 @@ private sealed interface Step {
 }
 
 @Composable
-private fun PinSetup(onDone: (String) -> Unit) {
+private fun PinSetup(action: String?, onDone: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var step by remember { mutableStateOf<Step>(if (LockPin.isSet(context)) Step.Menu else Step.New) }
+    var step by remember {
+        val set = LockPin.isSet(context)
+        mutableStateOf(
+            when {
+                !set -> Step.New
+                action == "remove" -> Step.Current(then = Step.Remove)
+                action == "change" -> Step.Current(then = Step.New)
+                // "set" with a PIN already set: nothing to do but offer the menu.
+                else -> Step.Menu
+            },
+        )
+    }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 

@@ -75,6 +75,10 @@ object TesseraIcons {
     @DrawableRes val WeatherFog = R.drawable.ic_tessera_weather_fog
     @DrawableRes val Location = R.drawable.ic_tessera_location
     @DrawableRes val Vibrate = R.drawable.ic_tessera_vibrate
+    @DrawableRes val Calculator = R.drawable.ic_tessera_calculator
+    @DrawableRes val Mic = R.drawable.ic_tessera_mic
+    @DrawableRes val Note = R.drawable.ic_tessera_note
+    @DrawableRes val Wallet = R.drawable.ic_tessera_wallet
     @DrawableRes val Expand = R.drawable.ic_tessera_expand
     @DrawableRes val Previous = R.drawable.ic_tessera_previous
     @DrawableRes val Next = R.drawable.ic_tessera_next
@@ -125,6 +129,10 @@ object TesseraIcons {
         "WeatherFog" to WeatherFog,
         "Location" to Location,
         "Vibrate" to Vibrate,
+        "Calculator" to Calculator,
+        "Mic" to Mic,
+        "Note" to Note,
+        "Wallet" to Wallet,
         "Expand" to Expand,
         "Previous" to Previous,
         "Next" to Next,

@@ -2,6 +2,7 @@ package tessera.settings
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
@@ -28,7 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import tessera.controls.TesseraListPickerPage
+import tessera.controls.TesseraSoundPickerPage
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPickerField
 import tessera.core.TesseraFontFamily
@@ -67,7 +68,7 @@ internal fun SoundsPage() {
     val settings = TesseraTheme.settings
 
     picking?.let { kind ->
-        SoundPicker(kind, current = currentSound(context, kind, settings.alarmSound)) { uri ->
+        SoundPicker(kind, current = currentSound(context, kind, settings.alarmSound), onCancel = { picking = null }) { uri ->
             picking = null
             when (kind) {
                 SoundKind.Alarm -> store.setAlarmSound(uri)
@@ -144,7 +145,7 @@ private fun VolumeRow(audio: AudioManager?, stream: Int, label: String) {
 }
 
 @Composable
-private fun SoundPicker(kind: SoundKind, current: String?, onPick: (String?) -> Unit) {
+private fun SoundPicker(kind: SoundKind, current: String?, onCancel: () -> Unit, onPick: (String?) -> Unit) {
     val context = LocalContext.current
     val sounds by produceState(listOf("phone's default" to ""), kind) {
         value = withContext(Dispatchers.IO) {
@@ -158,12 +159,28 @@ private fun SoundPicker(kind: SoundKind, current: String?, onPick: (String?) -> 
             list
         }
     }
-    TesseraListPickerPage(
+    var selected by rememberSaveable { mutableStateOf(current.orEmpty()) }
+    TesseraSoundPickerPage(
         appTitle = "SETTINGS",
         title = kind.title,
-        options = sounds.map { TesseraOption(it.first, it.second) },
-        selected = current.orEmpty(),
-        onSelect = { onPick(it.ifEmpty { null }) },
+        sounds = sounds.map { TesseraOption(it.first, it.second) },
+        selected = selected,
+        onSelect = { selected = it },
+        onSave = { onPick(selected.ifEmpty { null }) },
+        onCancel = onCancel,
+        // "none" plays nothing; the alarm list's first entry is the phone's alarm sound.
+        previewUri = { value ->
+            when {
+                value.isNotEmpty() -> Uri.parse(value)
+                kind == SoundKind.Alarm -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                else -> null
+            }
+        },
+        usage = when (kind) {
+            SoundKind.Alarm -> AudioAttributes.USAGE_ALARM
+            SoundKind.Notification -> AudioAttributes.USAGE_NOTIFICATION
+            SoundKind.Ringtone -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+        },
     )
 }
 

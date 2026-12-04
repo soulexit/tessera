@@ -1,6 +1,7 @@
 package tessera.clock
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
@@ -20,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +37,7 @@ import java.util.Locale
 import tessera.controls.TesseraListPickerPage
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPickerField
+import tessera.controls.TesseraSoundPickerPage
 import tessera.controls.TesseraToggleSwitch
 import tessera.core.ClockFormat
 import tessera.core.TesseraFontFamily
@@ -167,16 +171,18 @@ fun ClockSettingPicker(setting: ClockSetting, appTitle: String, onDone: () -> Un
         )
         ClockSetting.Sound -> {
             val sounds by produceSounds(context)
-            val current = prefs.alarmSound
-            val file = rememberSoundFilePicker(context) { prefs.alarmSound = it; onDone() }
-            TesseraListPickerPage(
+            var selected by rememberSaveable { mutableStateOf(prefs.alarmSound.orEmpty()) }
+            val file = rememberSoundFilePicker(context) { selected = it }
+            TesseraSoundPickerPage(
                 appTitle = appTitle,
                 title = "alarm sound",
-                options = soundOptions(context, sounds, current, "phone's alarm sound"),
-                selected = current.orEmpty(),
-                onSelect = {
-                    if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else { prefs.alarmSound = it.ifEmpty { null }; onDone() }
-                },
+                sounds = soundOptions(context, sounds, selected, "phone's alarm sound"),
+                selected = selected,
+                onSelect = { if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else selected = it },
+                onSave = { prefs.alarmSound = selected.ifEmpty { null }; onDone() },
+                onCancel = onDone,
+                previewUri = ::alarmPreviewUri,
+                usage = AudioAttributes.USAGE_ALARM,
             )
         }
         ClockSetting.Snooze -> TesseraListPickerPage(

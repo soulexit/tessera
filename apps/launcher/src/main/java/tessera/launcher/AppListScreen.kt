@@ -60,6 +60,8 @@ const val RECENT_APP_COUNT = 3
 @Composable
 fun AppListScreen(
     apps: List<AppInfo>,
+    /** White glyphs by package, shown on the accent instead of the app's icon. */
+    glyphs: Map<String, Int> = TESSERA_GLYPHS,
     onAppClick: (AppInfo) -> Unit,
     recentApps: List<AppInfo> = emptyList(),
     onPinApp: (AppInfo) -> Unit,
@@ -137,7 +139,7 @@ fun AppListScreen(
                             letter = item.letter,
                             onClick = { showLetterPicker = true },
                         )
-                        is ListItem.App -> AppRow(item.info, onAppClick, onPinApp)
+                        is ListItem.App -> AppRow(item.info, glyphs[item.info.packageName], onAppClick, onPinApp)
                     }
                 }
             }
@@ -163,6 +165,7 @@ fun AppListScreen(
 @Composable
 private fun AppRow(
     app: AppInfo,
+    glyph: Int?,
     onClick: (AppInfo) -> Unit,
     onLongClick: (AppInfo) -> Unit,
 ) {
@@ -184,9 +187,8 @@ private fun AppRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val glyph = TESSERA_GLYPHS[app.packageName]
             if (glyph != null) {
-                // Tessera's own apps: the glyph on the accent colour, so they follow it like tiles do.
+                // A glyph on the accent colour, so it follows the accent like tiles do.
                 Box(
                     modifier = Modifier.size(40.dp).background(colors.accent),
                     contentAlignment = Alignment.Center,

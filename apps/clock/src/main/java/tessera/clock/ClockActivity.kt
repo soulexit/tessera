@@ -59,6 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import tessera.controls.TesseraAppBarButton
 import tessera.controls.TesseraListPickerPage
+import tessera.controls.TesseraSoundPickerPage
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraPickerField
@@ -409,15 +410,19 @@ private fun AlarmEditor(id: Int, onDone: () -> Unit) {
             return
         }
         "sound" -> {
-            val file = rememberSoundFilePicker(context) { alarm = alarm.copy(sound = it); picking = null }
-            TesseraListPickerPage(
+            var chosen by rememberSaveable { mutableStateOf(alarm.sound.orEmpty()) }
+            val file = rememberSoundFilePicker(context) { chosen = it }
+            TesseraSoundPickerPage(
                 appTitle = APP_TITLE,
                 title = "sound",
-                options = soundOptions(context, sounds, alarm.sound, "default"),
-                selected = alarm.sound.orEmpty(),
-                onSelect = {
-                    if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else { alarm = alarm.copy(sound = it.ifEmpty { null }); picking = null }
-                },
+                sounds = soundOptions(context, sounds, chosen, "default"),
+                selected = chosen,
+                onSelect = { if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else chosen = it },
+                onSave = { alarm = alarm.copy(sound = chosen.ifEmpty { null }); picking = null },
+                onCancel = { picking = null },
+                // "default" plays the sound alarms use when none is chosen.
+                previewUri = { value -> alarmPreviewUri(value.ifEmpty { ClockPrefs(context).alarmSound.orEmpty() }) },
+                usage = android.media.AudioAttributes.USAGE_ALARM,
             )
             return
         }

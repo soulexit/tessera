@@ -35,6 +35,10 @@ internal fun soundOptions(context: Context, sounds: List<Pair<String, String>>, 
         TesseraOption("choose a file…", CHOOSE_FILE)
 }
 
+/** The sound to preview for a list value: "" is the phone's alarm sound. */
+internal fun alarmPreviewUri(value: String): Uri? =
+    if (value.isEmpty()) android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM) else Uri.parse(value)
+
 /** The name to show for [uri] in a picker field. */
 internal fun soundName(context: Context, sounds: List<Pair<String, String>>, uri: String?, defaultName: String): String = when {
     uri.isNullOrEmpty() -> defaultName

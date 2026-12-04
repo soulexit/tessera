@@ -116,12 +116,21 @@ private fun FilesApp() {
     }
 
     var path by rememberSaveable { mutableStateOf<String?>(null) }
-    var sort by remember { mutableStateOf(FileSort.entries.firstOrNull { it.name == prefs.getString("sort", null) } ?: FileSort.Name) }
+    var sort by remember {
+        mutableStateOf(
+            SortOrder(
+                FileSort.entries.firstOrNull { it.name == prefs.getString("sort", null) } ?: FileSort.Name,
+                prefs.getBoolean("sort_reversed", false),
+            ),
+        )
+    }
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var clipboard by remember { mutableStateOf<Clipboard?>(null) }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    /** The pictures open in the viewer, and the one shown first. */
+    var viewer by remember { mutableStateOf<Pair<List<File>, Int>?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -132,6 +141,20 @@ private fun FilesApp() {
         selecting = false
         selected = emptySet()
         menuFor = null
+    }
+
+    // Pictures open in Tessera's viewer with the rest of their folder; anything else in its own app.
+    fun openEntry(file: File) {
+        if (FileEntry(file).kind != FileKind.Image) {
+            openFile(context, file)
+            return
+        }
+        scope.launch {
+            val images = withContext(Dispatchers.IO) {
+                file.parentFile?.let { FileStore.list(it, sort) }.orEmpty().filter { it.kind == FileKind.Image }.map { it.file }
+            }.ifEmpty { listOf(file) }
+            viewer = images to images.indexOfFirst { it.absolutePath == file.absolutePath }.coerceAtLeast(0)
+        }
     }
 
     fun parentOf(dir: File): File? = if (roots.any { it.dir.absolutePath == dir.absolutePath }) null else dir.parentFile
@@ -149,7 +172,7 @@ private fun FilesApp() {
         }
     }
 
-    BackHandler(enabled = overlay == null && (menuFor != null || selecting || path != null)) {
+    BackHandler(enabled = overlay == null && viewer == null && (menuFor != null || selecting || path != null)) {
         when {
             menuFor != null -> menuFor = null
             selecting -> { selecting = false; selected = emptySet() }
@@ -164,9 +187,13 @@ private fun FilesApp() {
             TesseraListPickerPage(
                 appTitle = APP_TITLE,
                 title = "sort by",
-                options = FileSort.entries.map { TesseraOption(it.label, it) },
+                options = SortOrder.all.map { TesseraOption(it.label, it) },
                 selected = sort,
-                onSelect = { sort = it; prefs.edit().putString("sort", it.name).apply(); overlay = null },
+                onSelect = {
+                    sort = it
+                    prefs.edit().putString("sort", it.sort.name).putBoolean("sort_reversed", it.reversed).apply()
+                    overlay = null
+                },
             )
             return
         }
@@ -201,6 +228,34 @@ private fun FilesApp() {
         else -> Unit
     }
 
+    viewer?.let { (images, start) ->
+        ImageViewer(
+            images = images,
+            start = start,
+            onClose = { viewer = null },
+            onShare = { share(context, listOf(it)) },
+            onDelete = { overlay = Overlay.Delete(listOf(it)) },
+            onOpenWith = { openFile(context, it) },
+            onDetails = { overlay = Overlay.Details(FileEntry(it)) },
+        )
+        (overlay as? Overlay.Delete)?.let { o ->
+            TesseraMessageBox(
+                title = "delete?",
+                message = "Delete \"${o.files[0].name}\"? This can't be undone.",
+                confirmLabel = "delete",
+                onConfirm = {
+                    overlay = null
+                    val gone = o.files.map { it.absolutePath }.toSet()
+                    val left = images.filter { it.absolutePath !in gone }
+                    viewer = if (left.isEmpty()) null else left to images.indexOfFirst { it.absolutePath in gone }.coerceIn(0, left.size - 1)
+                    run("deleting…", null) { FileStore.delete(context, o.files) }
+                },
+                onCancel = { overlay = null },
+            )
+        }
+        return
+    }
+
     val current = path?.let(::File)
     if (current == null) {
         RootPivot(
@@ -209,7 +264,7 @@ private fun FilesApp() {
             menuFor = menuFor,
             onMenu = { menuFor = it },
             onOpenFolder = { open(it) },
-            onOpenFile = { openFile(context, it) },
+            onOpenFile = { openEntry(it) },
             onShare = { share(context, listOf(it)) },
             onDetails = { menuFor = null; overlay = Overlay.Details(it) },
         )
@@ -230,7 +285,7 @@ private fun FilesApp() {
                     menuFor != null -> menuFor = null
                     selecting -> selected = if (entry.path in selected) selected - entry.path else selected + entry.path
                     entry.isFolder -> open(entry.file)
-                    else -> openFile(context, entry.file)
+                    else -> openEntry(entry.file)
                 }
             },
             onMenu = { entry -> if (!selecting) menuFor = if (menuFor == entry.path) null else entry.path },
@@ -242,6 +297,14 @@ private fun FilesApp() {
                     TesseraMenuItem("rename") { menuFor = null; overlay = Overlay.Rename(entry.file) },
                     TesseraMenuItem("delete") { menuFor = null; overlay = Overlay.Delete(listOf(entry.file)) },
                     TesseraMenuItem("details") { menuFor = null; overlay = Overlay.Details(entry) },
+                )
+            },
+            appBarMenu = { entries ->
+                listOf(
+                    TesseraMenuItem("select all", enabled = entries.isNotEmpty()) {
+                        menuFor = null; selecting = true; selected = entries.map { it.path }.toSet()
+                    },
+                    TesseraMenuItem("select none", enabled = selecting && selected.isNotEmpty()) { selected = emptySet() },
                 )
             },
             appBar = {
@@ -349,7 +412,7 @@ private fun FolderPage(
     dir: File,
     title: String,
     location: String,
-    sort: FileSort,
+    sort: SortOrder,
     revision: Int,
     selecting: Boolean,
     selected: Set<String>,
@@ -359,6 +422,7 @@ private fun FolderPage(
     onOpen: (FileEntry) -> Unit,
     onMenu: (FileEntry) -> Unit,
     menu: (FileEntry) -> List<TesseraMenuItem>,
+    appBarMenu: (List<FileEntry>) -> List<TesseraMenuItem>,
     appBar: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val listing by produceState<Listing>(Listing.Loading, dir, sort, revision) {
@@ -368,7 +432,8 @@ private fun FolderPage(
     val appear = remember(dir) { Animatable(0f) }
     LaunchedEffect(dir) { appear.animateTo(1f, tween(220)) }
 
-    TesseraPage(appTitle = APP_TITLE, title = title, appBar = appBar) {
+    val shown = (listing as? Listing.Ready)?.entries.orEmpty()
+    TesseraPage(appTitle = APP_TITLE, title = title, appBar = appBar, appBarMenu = appBarMenu(shown)) {
         Column(
             Modifier
                 .weight(1f)
