@@ -8,6 +8,7 @@ import android.os.Looper
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 enum class ClockFormat { FollowPhone, TwelveHour, TwentyFourHour }
 
@@ -120,15 +122,43 @@ object TesseraSettings {
 
     fun encodeAccent(color: Color): String = color.toArgb().toString()
 
-    fun read(context: Context): TesseraSharedSettings {
+    /**
+     * The shared settings. When Tessera Settings can't be reached (not installed, or the phone
+     * won't start it from the background, as EMUI does right after it's reinstalled), the last
+     * ones this app read, else the defaults.
+     */
+    fun read(context: Context): TesseraSharedSettings = readOrNull(context) ?: lastKnown(context)
+
+    /** The shared settings straight from Tessera Settings, or null when it can't be reached. */
+    fun readOrNull(context: Context): TesseraSharedSettings? {
         val values = runCatching {
             context.contentResolver.query(CONTENT_URI, null, null, null, null)?.use { c ->
                 val key = c.getColumnIndexOrThrow(COLUMN_KEY)
                 val value = c.getColumnIndexOrThrow(COLUMN_VALUE)
                 buildMap { while (c.moveToNext()) put(c.getString(key), c.getString(value)) }
             }
-        }.getOrNull() ?: return Defaults
+        }.getOrNull() ?: return null
+        saveCopy(context, values)
+        return parse(values)
+    }
 
+    /** The settings this app last read from Tessera Settings, or the defaults if it never did. */
+    fun lastKnown(context: Context): TesseraSharedSettings {
+        val saved = cache(context).all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
+        return if (saved.isEmpty()) Defaults else parse(saved)
+    }
+
+    // Each app keeps its own copy of the last values it read.
+    private fun cache(context: Context) =
+        context.applicationContext.getSharedPreferences("tessera_shared_settings", Context.MODE_PRIVATE)
+
+    private fun saveCopy(context: Context, values: Map<String, String>) {
+        val prefs = cache(context)
+        if (prefs.all == values) return
+        prefs.edit().clear().apply { values.forEach { (k, v) -> putString(k, v) } }.apply()
+    }
+
+    private fun parse(values: Map<String, String>): TesseraSharedSettings {
         return TesseraSharedSettings(
             accent = values[KEY_ACCENT]?.toIntOrNull()?.let { Color(it) } ?: Defaults.accent,
             clockFormat = values[KEY_CLOCK_FORMAT]
@@ -193,10 +223,23 @@ object TesseraSettings {
 fun rememberTesseraSettings(): TesseraSharedSettings {
     val context = LocalContext.current
     // Read straight away, so the first frame already uses the right accent.
-    var settings by remember { mutableStateOf(TesseraSettings.read(context)) }
+    val first = remember { TesseraSettings.readOrNull(context) }
+    var settings by remember { mutableStateOf(first ?: TesseraSettings.lastKnown(context)) }
+    var reached by remember { mutableStateOf(first != null) }
     DisposableEffect(context) {
-        val stop = TesseraSettings.observe(context) { settings = TesseraSettings.read(context) }
+        val stop = TesseraSettings.observe(context) {
+            TesseraSettings.readOrNull(context)?.let { settings = it; reached = true }
+        }
         onDispose { stop() }
+    }
+    // Couldn't reach Tessera Settings: try again now and then, as it may start later.
+    LaunchedEffect(reached) {
+        var wait = 1_000L
+        while (!reached) {
+            delay(wait)
+            TesseraSettings.readOrNull(context)?.let { settings = it; reached = true }
+            wait = (wait * 2).coerceAtMost(30_000L)
+        }
     }
     return settings
 }
