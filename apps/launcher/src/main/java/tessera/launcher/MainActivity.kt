@@ -384,6 +384,8 @@ class MainActivity : ComponentActivity() {
                             return@map tile.copy(
                                 liveContent = nextEventText,
                                 frontTitle = today.dayOfMonth.toString(),
+                                // The same number size as the clock tile's time.
+                                frontTitleSizeLike = TILE_NUMBER_SIZE,
                                 frontSubtitle = if (wide) {
                                     today.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMy"), locale))
                                         .lowercase(locale)
@@ -405,7 +407,11 @@ class MainActivity : ComponentActivity() {
                                     iconRes = TesseraIcons.Alarm,
                                     iconDrawable = null,
                                     frontTitle = clockNow.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")),
-                                    liveContent = nextAlarm,
+                                    frontTitleSizeLike = TILE_NUMBER_SIZE,
+                                    // Like the calendar's month under its day: the next alarm under the time.
+                                    frontSubtitle = nextAlarmLine(context, use24Hour, wide = tile.size == TileSize.Wide || tile.size == TileSize.Large),
+                                    // The back adds the alarm's details; with none set, the line above says it all.
+                                    liveContent = nextAlarm.takeIf { it != NO_ALARMS },
                                 )
                             }
                         }
@@ -649,10 +655,29 @@ class MainActivity : ComponentActivity() {
 
 private const val CLOCK_PACKAGE = "tessera.clock"
 
+/** The Clock & Alarms and Calendar tiles size their numbers alike, as if both showed this. */
+private const val NO_ALARMS = "No alarms set"
+private const val TILE_NUMBER_SIZE = "00:00"
+
+/** The line under the clock tile's time: "alarm 7:00", with the day on wide tiles; "no alarms". */
+private fun nextAlarmLine(context: Context, use24Hour: Boolean, wide: Boolean): String {
+    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return "no alarms"
+    val at = java.time.Instant.ofEpochMilli(next.triggerTime).atZone(java.time.ZoneId.systemDefault())
+    val locale = Locale.getDefault()
+    val time = at.toLocalTime().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")).lowercase(locale)
+    if (!wide) return "alarm $time"
+    val day = when (at.toLocalDate()) {
+        LocalDate.now() -> "today"
+        LocalDate.now().plusDays(1) -> "tomorrow"
+        else -> at.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
+    }
+    return "alarm $day $time"
+}
+
 
 /** The Clock & Alarms tile's back: the next alarm Android knows of (from any clock app), or none. */
 private fun nextAlarmText(context: Context, use24Hour: Boolean): String {
-    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return "No alarms set"
+    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return NO_ALARMS
     val at = java.time.Instant.ofEpochMilli(next.triggerTime).atZone(java.time.ZoneId.systemDefault())
     val locale = Locale.getDefault()
     val time = at.toLocalTime().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")).lowercase(locale)

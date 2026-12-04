@@ -93,6 +93,23 @@ class TileRenders {
         }
     }
 
+    // Clock & Alarms and Calendar side by side: the same number size, a line under it, the name.
+    @Test
+    fun clockAndCalendar() {
+        tessera.render("tile-clock-calendar") {
+            TileGrid(tiles = listOf(
+                TileData("clock", "Clock & Alarms", TileSize.Medium, frontTitle = "22:09", frontTitleSizeLike = "00:00",
+                    frontSubtitle = "alarm 07:00", animation = TileAnimation.None),
+                TileData("cal", "Calendar", TileSize.Medium, frontTitle = "4", frontTitleSizeLike = "00:00",
+                    frontSubtitle = "aralık", animation = TileAnimation.None),
+                TileData("clock-wide", "Clock & Alarms", TileSize.Wide, frontTitle = "22:09", frontTitleSizeLike = "00:00",
+                    frontSubtitle = "alarm tomorrow 07:00", animation = TileAnimation.None),
+                TileData("cal-wide", "Calendar", TileSize.Wide, frontTitle = "4", frontTitleSizeLike = "00:00",
+                    frontSubtitle = "4 aralık 2026 perşembe", animation = TileAnimation.None),
+            ))
+        }
+    }
+
     @Test
     fun frontText() {
         tessera.render("tile-front-text") {

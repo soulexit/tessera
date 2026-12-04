@@ -246,7 +246,7 @@ private fun TileFront(
             // Longer titles (a time like 09:08) shrink to fit the tile's width; Selawik's light
             // digits are about 0.56 em wide.
             val fitted = with(LocalDensity.current) {
-                ((cellSize * data.size.columns - 6.dp - 16.dp) / (data.frontTitle.length * 0.56f)).toSp()
+                ((cellSize * data.size.columns - 6.dp - 16.dp) / ((data.frontTitleSizeLike ?: data.frontTitle).length * 0.56f)).toSp()
             }
             // A front icon sits above the number on small and medium tiles, so the number is smaller there.
             val withIcon = data.frontIcon != 0 && data.badge == 0
@@ -264,7 +264,8 @@ private fun TileFront(
             val subtitleHeight = if (data.frontSubtitle != null) (if (small) 13.dp else 20.dp * k) else 0.dp
             // The number's line box has empty descender space; let the subtitle overlap it. With no
             // subtitle, keep that space as a gap above the label instead (a time sits clear of it).
-            val descender = if (data.frontSubtitle == null && !small) 0.dp else if (small) 5.dp else 12.dp * k
+            // Digits have no descenders, so the overlap follows the number's size.
+            val descender = if (data.frontSubtitle == null && !small) 0.dp else with(LocalDensity.current) { (titleSize * 0.1f).toDp() }
             Text(
                 text = data.frontTitle,
                 fontFamily = tessera.core.TesseraFontFamily,

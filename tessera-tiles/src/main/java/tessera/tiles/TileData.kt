@@ -23,6 +23,11 @@ data class TileData(
     // When set, the front shows this big text (with frontSubtitle under it) instead of the icon.
     val frontTitle: String? = null,
     val frontSubtitle: String? = null,
+    /**
+     * Size [frontTitle] as if it were this text, so tiles showing different numbers match (e.g. the
+     * calendar's "4" and the clock's "22:09" both sized as "00:00"). Null: sized to its own length.
+     */
+    val frontTitleSizeLike: String? = null,
     /** A glyph in the front's top corner next to [frontTitle], e.g. the weather's (not with a badge). */
     @DrawableRes val frontIcon: Int = 0,
     val animation: TileAnimation = TileAnimation.Flip,
