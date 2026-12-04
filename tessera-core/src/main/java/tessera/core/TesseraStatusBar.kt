@@ -5,6 +5,9 @@ package tessera.core
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -43,41 +47,75 @@ data class StatusBarState(
     val notificationIcons: List<ImageBitmap> = emptyList(),
 )
 
+/** A camera hole or notch across the status bar, from [start] to [end] measured from the left edge. */
+@Immutable
+data class StatusBarCutout(val start: Dp, val end: Dp)
+
 /**
  * Windows Phone's status bar: signal, Wi-Fi and notifications on the left; battery and time on the
  * right. White on black. The glyphs are drawn here (square bars, plain arcs), not taken from an icon set.
+ *
+ * [cutouts] are the screen's camera holes: icons start after one at the left or right edge, and the
+ * left group stops before one in the middle.
  */
 @Composable
 fun TesseraStatusBar(
     state: StatusBarState,
     modifier: Modifier = Modifier,
     height: Dp = 24.dp,
+    cutouts: List<StatusBarCutout> = emptyList(),
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .background(Color.Black)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .background(Color.Black),
     ) {
-        state.cellLevel?.let { CellSignal(it) }
-        state.wifiLevel?.let { WifiSignal(it) }
-        state.notificationIcons.take(MAX_NOTIFICATION_ICONS).forEach {
-            Icon(bitmap = it, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+        var startPad = EDGE
+        var endPad = EDGE
+        var leftLimit = maxWidth
+        cutouts.forEach { cutout ->
+            when {
+                cutout.start <= EDGE -> startPad = maxOf(startPad, cutout.end + GAP)
+                cutout.end >= maxWidth - EDGE -> endPad = maxOf(endPad, maxWidth - cutout.start + GAP)
+                else -> leftLimit = minOf(leftLimit, cutout.start - GAP)
+            }
         }
-        Spacer(Modifier.weight(1f))
-        Battery(state.batteryPercent, state.charging)
-        Text(
-            text = state.time,
-            fontFamily = TesseraFontFamily,
-            fontWeight = FontWeight.Normal,
-            fontSize = 14.sp,
-            color = Color.White,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = startPad, end = endPad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(GAP),
+        ) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = (leftLimit - startPad).coerceAtLeast(0.dp))
+                    .clipToBounds(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(GAP),
+            ) {
+                state.cellLevel?.let { CellSignal(it) }
+                state.wifiLevel?.let { WifiSignal(it) }
+                state.notificationIcons.take(MAX_NOTIFICATION_ICONS).forEach {
+                    Icon(bitmap = it, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Battery(state.batteryPercent, state.charging)
+            Text(
+                text = state.time,
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 14.sp,
+                color = Color.White,
+            )
+        }
     }
 }
+
+private val EDGE = 12.dp
+private val GAP = 8.dp
 
 private const val MAX_NOTIFICATION_ICONS = 4
 private val Dim = Color.White.copy(alpha = 0.3f)

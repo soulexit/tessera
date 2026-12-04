@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
@@ -41,6 +44,7 @@ import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraNavBar
 import tessera.core.TesseraPinPad
+import tessera.core.StatusBarCutout
 import tessera.core.StatusBarState
 import tessera.core.TesseraStatusBar
 import tessera.testing.TesseraRender
@@ -241,6 +245,26 @@ class ControlRenders {
                 TesseraStatusBar(StatusBarState(time = "9:05", batteryPercent = 9, charging = true, wifiLevel = 1))
                 Spacer(Modifier.height(8.dp))
                 TesseraStatusBar(StatusBarState(time = "12:00", batteryPercent = 8))
+            }
+        }
+    }
+
+    @Test
+    fun statusBarCutouts() {
+        // A camera hole at the left (Huawei) and in the middle (Samsung), drawn grey to show where it is.
+        val icons = List(8) { ImageBitmap(14, 14).also { b -> androidx.compose.ui.graphics.Canvas(b).drawRect(0f, 0f, 14f, 14f, androidx.compose.ui.graphics.Paint().apply { color = Color.White }) } }
+        val state = StatusBarState(time = "10:53", batteryPercent = 60, cellLevel = 4, wifiLevel = 3, notificationIcons = icons)
+        tessera.render("status-bar-cutouts", width = 360.dp) {
+            Column {
+                Box {
+                    TesseraStatusBar(state, height = 43.dp, cutouts = listOf(StatusBarCutout(0.dp, 96.dp)))
+                    Box(Modifier.offset(x = 30.dp, y = 8.dp).size(27.dp).background(Color.Gray))
+                }
+                Spacer(Modifier.height(8.dp))
+                Box {
+                    TesseraStatusBar(state, height = 30.dp, cutouts = listOf(StatusBarCutout(168.dp, 192.dp)))
+                    Box(Modifier.offset(x = 170.dp, y = 5.dp).size(20.dp).background(Color.Gray))
+                }
             }
         }
     }

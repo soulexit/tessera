@@ -32,6 +32,8 @@ class SettingsStore(private val context: Context) {
 
     fun setThemeMode(mode: ThemeMode) = put(TesseraSettings.KEY_THEME, mode.name)
 
+    fun setNavBar(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR, on.toString())
+
     fun setNavBarVibration(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR_VIBRATION, on.toString())
 
     fun setLockScreen(on: Boolean) = put(TesseraSettings.KEY_LOCK_SCREEN, on.toString())

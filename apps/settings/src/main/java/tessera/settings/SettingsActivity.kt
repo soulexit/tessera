@@ -261,16 +261,19 @@ private fun SystemBarsPage() {
     }
 
     val store = rememberStore()
+    val navBar = TesseraTheme.settings.navBar
     val vibration = TesseraTheme.settings.navBarVibration
 
     SettingsPage(Category.SystemBars.title) {
         SwitchRow("tessera system bars", enabled) { openNavBarServiceSettings(context) }
-        SwitchRow("navigation bar vibration", vibration) { store.setNavBarVibration(it) }
+        SwitchRow("navigation bar", navBar) { store.setNavBar(it) }
+        if (navBar) SwitchRow("navigation bar vibration", vibration) { store.setNavBarVibration(it) }
         Footnote(
             "Tessera draws its own status bar, action center and navigation bar over Android's, in every app. " +
                 "Pull the status bar down for the action center. The bars step aside when an app goes fullscreen. " +
                 "Android asks you to turn this on in its accessibility settings: choose \"Tessera system bars\" there " +
-                "and turn it on. Works best with Android's three-button navigation.",
+                "and turn it on. Works best with Android's three-button navigation. " +
+                "With the navigation bar off, Android's own stays, and Tessera draws only the status bar and action center.",
         )
     }
 }

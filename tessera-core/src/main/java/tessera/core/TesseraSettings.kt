@@ -28,6 +28,8 @@ data class TesseraSharedSettings(
     val accent: Color,
     val clockFormat: ClockFormat,
     val themeMode: ThemeMode,
+    /** Whether Tessera draws its navigation bar; off leaves Android's own in place. */
+    val navBar: Boolean = true,
     /** Whether Tessera's navigation bar vibrates when a button is touched. */
     val navBarVibration: Boolean = true,
     /** Whether Tessera's lock screen shows each time the screen wakes (needs the system bars). */
@@ -71,6 +73,7 @@ object TesseraSettings {
     const val KEY_ACCENT = "accent"
     const val KEY_CLOCK_FORMAT = "clock_format"
     const val KEY_THEME = "theme"
+    const val KEY_NAV_BAR = "nav_bar"
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
     const val KEY_LOCK_SCREEN = "lock_screen"
     const val KEY_QUICK_ACTIONS = "quick_actions"
@@ -104,6 +107,7 @@ object TesseraSettings {
             themeMode = values[KEY_THEME]
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                 ?: Defaults.themeMode,
+            navBar = values[KEY_NAV_BAR]?.toBooleanStrictOrNull() ?: Defaults.navBar,
             navBarVibration = values[KEY_NAV_BAR_VIBRATION]?.toBooleanStrictOrNull() ?: Defaults.navBarVibration,
             lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,
             quickActions = values[KEY_QUICK_ACTIONS]?.split(',')?.filter { it.isNotBlank() } ?: Defaults.quickActions,

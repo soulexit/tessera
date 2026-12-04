@@ -73,6 +73,7 @@ import kotlinx.coroutines.withContext
 import tessera.core.NotificationPanel
 import tessera.core.TesseraSettings
 import tessera.core.NotificationPanelState
+import tessera.core.StatusBarCutout
 import tessera.core.StatusBarState
 import tessera.core.TesseraNavBar
 import tessera.core.TesseraStatusBar
@@ -111,6 +112,9 @@ class NavBarService : AccessibilityService() {
     // (with three-button navigation); null while it's hidden (fullscreen apps).
     private var systemNavSide: NavSide? = NavSide.Bottom
     private var shownNavSide: NavSide? = null
+    // Tessera Settings can turn Tessera's navigation bar off, leaving Android's.
+    private var navBarOn = true
+    private var stopWatchingSettings: (() -> Unit)? = null
     private var shadeWasOpen = false
     private var shadeCloser: kotlinx.coroutines.Job? = null
 
@@ -150,6 +154,14 @@ class NavBarService : AccessibilityService() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         updateLocked()
+        navBarOn = TesseraSettings.read(this).navBar
+        stopWatchingSettings = TesseraSettings.observe(this) {
+            val on = TesseraSettings.read(this).navBar
+            if (on != navBarOn) {
+                navBarOn = on
+                updateBars()
+            }
+        }
         audio?.registerAudioPlaybackCallback(playbackCallback, android.os.Handler(mainLooper))
         // The action center has its own window, there only while it's pulled down.
         scope.launch {
@@ -233,6 +245,7 @@ class NavBarService : AccessibilityService() {
         removePanel()
         statusBar?.remove()
         navBar?.remove()
+        stopWatchingSettings?.invoke()
         runCatching { unregisterReceiver(screenReceiver) }
         runCatching { audio?.unregisterAudioPlaybackCallback(playbackCallback) }
         monitor.stop()
@@ -455,7 +468,7 @@ class NavBarService : AccessibilityService() {
         }
         // No navigation bar on the lock screen, as on Windows Phone (it would also cover the clock).
         // It follows Android's bar: along the bottom, or down a side in landscape.
-        val navWanted = systemNavSide.takeIf { lockScreen == null }
+        val navWanted = systemNavSide.takeIf { lockScreen == null && navBarOn }
         if (navBar != null && navWanted != shownNavSide) {
             navBar?.remove(); navBar = null
             shownNavSide = null
@@ -463,8 +476,14 @@ class NavBarService : AccessibilityService() {
         if (navWanted != null && navBar == null) {
             val thickness = navThickness(navWanted)
             navBar = when (navWanted) {
-                NavSide.Bottom -> Overlay(thickness, Gravity.BOTTOM) { NavBarContent(it, vertical = false) }
-                NavSide.Right -> Overlay(MATCH, Gravity.END or Gravity.TOP, widthPx = thickness) { NavBarContent(thickness, vertical = true) }
+                // Placed from the top-left corner: some phones (Huawei's EMUI) keep windows anchored
+                // to the bottom or right edge out of their own navigation bar, so ours would sit beside it.
+                NavSide.Bottom -> Overlay(thickness, Gravity.TOP or Gravity.START, y = screenSize().height() - thickness) {
+                    NavBarContent(it, vertical = false)
+                }
+                NavSide.Right -> Overlay(MATCH, Gravity.START or Gravity.TOP, x = screenSize().width() - thickness, widthPx = thickness) {
+                    NavBarContent(thickness, vertical = true)
+                }
                 NavSide.Left -> Overlay(MATCH, Gravity.START or Gravity.TOP, widthPx = thickness) { NavBarContent(thickness, vertical = true) }
             }
             shownNavSide = navWanted
@@ -477,8 +496,8 @@ class NavBarService : AccessibilityService() {
     private fun showPanel() {
         if (panel != null) return
         val top = panelTop()
-        // Beside a side navigation bar in landscape, so it stays in reach.
-        val side = if (navBar != null) shownNavSide else null
+        // Beside a side navigation bar in landscape (Tessera's, or Android's when ours is off), so it stays in reach.
+        val side = systemNavSide
         val sideWidth = if (side == NavSide.Left || side == NavSide.Right) navThickness(side) else 0
         panel = Overlay(
             panelHeight(),
@@ -496,13 +515,27 @@ class NavBarService : AccessibilityService() {
 
     private fun panelHeight(): Int {
         val top = panelTop()
-        val bottom = if (navBar != null && shownNavSide == NavSide.Bottom) navBarHeight() else 0
+        val bottom = if (systemNavSide == NavSide.Bottom) navBarHeight() else 0
         return (screenSize().height() - top - bottom).coerceAtLeast(1)
     }
 
     private fun removePanel() {
         panel?.remove()
         panel = null
+    }
+
+    // The camera holes along the top edge, as the status bar should avoid them. (The bars are built
+    // again on rotation, so reading them once per bar is enough.)
+    @Composable
+    private fun statusBarCutouts(heightPx: Int): List<StatusBarCutout> {
+        val density = LocalDensity.current
+        return remember(heightPx) {
+            val display = getSystemService(android.hardware.display.DisplayManager::class.java)
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            val rects = runCatching { display?.cutout?.boundingRects }.getOrNull().orEmpty()
+            rects.filter { !it.isEmpty && it.top < heightPx }
+                .map { with(density) { StatusBarCutout(it.left.toDp(), it.right.toDp()) } }
+        }
     }
 
     @Composable
@@ -524,6 +557,7 @@ class NavBarService : AccessibilityService() {
                 notificationIcons = notifications.distinctBy { it.packageName }.mapNotNull { notificationItems.icon(it) },
             ),
             height = with(LocalDensity.current) { heightPx.toDp() },
+            cutouts = statusBarCutouts(heightPx),
             modifier = Modifier.pullsDownNotificationPanel(panelState, enabled = !locked),
         )
     }
