@@ -12,6 +12,7 @@ val TESSERA_GLYPHS = mapOf(
     "tessera.gallery" to TesseraIcons.Photos,
     "tessera.launcher" to TesseraIcons.StartButton,
     "tessera.messaging" to TesseraIcons.Messaging,
+    "tessera.music" to TesseraIcons.Music,
     "tessera.people" to TesseraIcons.People,
     "tessera.phone" to TesseraIcons.Phone,
     "tessera.settings" to TesseraIcons.Settings,

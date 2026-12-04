@@ -99,6 +99,9 @@ object TesseraIcons {
     @DrawableRes val CameraSwitch = R.drawable.ic_tessera_camera_switch
     @DrawableRes val RecordStop = R.drawable.ic_tessera_record_stop
     @DrawableRes val Grid = R.drawable.ic_tessera_grid
+    @DrawableRes val Shuffle = R.drawable.ic_tessera_shuffle
+    @DrawableRes val Repeat = R.drawable.ic_tessera_repeat
+    @DrawableRes val RepeatOne = R.drawable.ic_tessera_repeat_one
 
     /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
     @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
@@ -159,6 +162,9 @@ object TesseraIcons {
         "CameraSwitch" to CameraSwitch,
         "RecordStop" to RecordStop,
         "Grid" to Grid,
+        "Shuffle" to Shuffle,
+        "Repeat" to Repeat,
+        "RepeatOne" to RepeatOne,
         "Browser" to Browser,
         "Video" to Video,
         "Download" to Download,
