@@ -44,6 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -400,16 +405,11 @@ class MainActivity : ComponentActivity() {
                     ) { page ->
                         when (page) {
                             0 -> {
-                                // Landscape: the tiles at half their portrait size, flowing across as many columns
-                                // as the left three quarters hold (so they fit the short screen); "All apps" in
-                                // the right quarter. Portrait is unchanged.
+                                // Landscape: the same tiles as portrait (size and six columns, scrolling for the
+                                // rest) on the left; "All apps" at the top right. Portrait is unchanged.
                                 val configuration = LocalConfiguration.current
                                 val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                                 val portraitCell = (minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp - 24.dp) / 6
-                                val landscapeCell = portraitCell * 0.5f
-                                // Even, so wide and large tiles always line up with the others.
-                                val landscapeColumns = (((configuration.screenWidthDp.dp * 0.75f - 24.dp) / landscapeCell).toInt() / 2 * 2)
-                                    .coerceAtLeast(6)
                                 val allAppsLink: @Composable () -> Unit = {
                                     Text(
                                         text = "All apps →",
@@ -424,14 +424,16 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .statusBarsPadding()
+                                        // Clear of a side navigation bar in landscape (the bottom one is overlapped on purpose).
+                                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
                                         // The grid adds 16dp of its own above the first row.
                                         .padding(top = 16.dp),
                                 ) {
                                     CompositionLocalProvider(LocalTileBackdrop provides tileBackdrop) {
                                         TileGrid(
                                             modifier = if (landscape) Modifier.fillMaxWidth(0.75f) else Modifier,
-                                            columns = if (landscape) landscapeColumns else null,
-                                            cellSize = if (landscape) landscapeCell else null,
+                                            columns = if (landscape) 6 else null,
+                                            cellSize = if (landscape) portraitCell else null,
                                             tiles = allTiles,
                                             editingTileId = editingTileId,
                                             onTileLongClick = { editingTileId = it.id },
@@ -518,8 +520,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (landscape) {
                                         Box(
-                                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 16.dp, end = 16.dp),
+                                            contentAlignment = Alignment.TopEnd,
                                         ) { allAppsLink() }
                                     }
                                 }
