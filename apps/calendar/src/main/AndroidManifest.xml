@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:label="Calendar"
         android:supportsRtl="true"

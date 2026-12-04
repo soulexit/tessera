@@ -261,7 +261,9 @@ class MainActivity : ComponentActivity() {
                             id = "pinned_$pkg",
                             label = app.label,
                             size = TileSize.Medium,
-                            iconDrawable = app.icon,
+                            // Tessera's own apps get their white glyph, like the built-in tiles; others their icon.
+                            iconRes = TESSERA_GLYPHS[pkg] ?: 0,
+                            iconDrawable = if (pkg in TESSERA_GLYPHS) null else app.icon,
                             packageName = pkg,
                         )
                     }
@@ -482,6 +484,15 @@ class MainActivity : ComponentActivity() {
 
 
 private const val CLOCK_PACKAGE = "tessera.clock"
+
+/** Tessera's reference apps and the glyph their tiles show. */
+private val TESSERA_GLYPHS = mapOf(
+    "tessera.calendar" to TesseraIcons.Calendar,
+    "tessera.clock" to TesseraIcons.Alarm,
+    "tessera.messaging" to TesseraIcons.Messaging,
+    "tessera.people" to TesseraIcons.People,
+    "tessera.settings" to TesseraIcons.Settings,
+)
 
 /** The Clock & Alarms tile's back: the next alarm Android knows of (from any clock app), or none. */
 private fun nextAlarmText(context: Context, use24Hour: Boolean): String {
