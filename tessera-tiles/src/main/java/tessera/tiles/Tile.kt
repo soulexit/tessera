@@ -31,6 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
@@ -195,6 +199,11 @@ private fun TileFront(
     cellSize: Dp,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
+        // Live images fill the front; the name and badge sit on top of them.
+        if (data.images.isNotEmpty()) {
+            TileImages(data, cellSize)
+            LabelShade()
+        }
         if (data.badge > 0) {
             Text(
                 text = data.badge.toString(),
@@ -217,7 +226,9 @@ private fun TileFront(
             TileSize.Large -> 64.dp
         } * (cellSize / REFERENCE_CELL)
 
-        if (data.frontTitle != null) {
+        if (data.images.isNotEmpty()) {
+            // The pictures are the content.
+        } else if (data.frontTitle != null) {
             val small = data.size == TileSize.Small
             // Sizes were tuned on a 64.6dp grid cell (a 6-column grid on a 412dp-wide phone);
             // scale with the real cell so narrower screens don't clip the number.
@@ -371,3 +382,106 @@ private fun tileBackground(
         drawRect(Color.Black.copy(alpha = backdrop.shade))
     }
 }
+
+// Windows Phone's live images: a slideshow (Photos) or a mosaic of small pictures (People).
+@Composable
+private fun TileImages(data: TileData, cellSize: Dp) {
+    val images = data.images
+    when (data.imageStyle) {
+        TileImageStyle.Slideshow -> {
+            var shown by remember(images) { mutableStateOf(0) }
+            val slide = remember { Animatable(0f) }
+            LaunchedEffect(images) {
+                if (images.size < 2) return@LaunchedEffect
+                delay(liveTileDelayMs(data.id))
+                while (true) {
+                    delay(SLIDESHOW_MS)
+                    slide.snapTo(0f)
+                    slide.animateTo(1f, tween(SLIDE_MS))
+                    shown = (shown + 1) % images.size
+                    slide.snapTo(0f)
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                TileImage(images[shown % images.size], Modifier.fillMaxSize())
+                if (images.size > 1 && slide.value > 0f) {
+                    // The next picture slides up from below, over the current one.
+                    TileImage(
+                        images[(shown + 1) % images.size],
+                        Modifier.fillMaxSize().graphicsLayer { translationY = (1f - slide.value) * size.height },
+                    )
+                }
+            }
+        }
+        TileImageStyle.Mosaic -> {
+            // About three squares per two grid cells, as Windows Phone's People tile.
+            val columns = (data.size.columns * 3 / 2).coerceAtLeast(1)
+            val rows = (data.size.rows * 3 / 2).coerceAtLeast(1)
+            val count = columns * rows
+            // Mixed starting pictures, so rows and columns don't repeat one another.
+            val picks = remember(images, count) { mutableStateListOf(*Array(count) { (it * 7 + it / columns) % images.size }) }
+            val turning = remember(images, count) { mutableStateOf(-1) }
+            val turn = remember { Animatable(0f) }
+            LaunchedEffect(images, count) {
+                if (images.size < 2) return@LaunchedEffect
+                delay(liveTileDelayMs(data.id))
+                var next = count % images.size
+                while (true) {
+                    delay(MOSAIC_MS)
+                    val square = (0 until count).random()
+                    turning.value = square
+                    turn.snapTo(0f)
+                    turn.animateTo(0.5f, tween(MOSAIC_TURN_MS / 2))
+                    picks[square] = next
+                    next = (next + 1) % images.size
+                    turn.animateTo(1f, tween(MOSAIC_TURN_MS / 2))
+                    turning.value = -1
+                }
+            }
+            Column(Modifier.fillMaxSize()) {
+                for (r in 0 until rows) {
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        for (c in 0 until columns) {
+                            val index = r * columns + c
+                            val angle = if (turning.value == index) (turn.value * 180f).let { if (it > 90f) it - 180f else it } else 0f
+                            TileImage(
+                                images[picks[index] % images.size],
+                                Modifier.weight(1f).fillMaxSize().graphicsLayer { rotationX = angle },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A soft shade at the bottom keeps the tile's name readable over bright pictures.
+@Composable
+private fun LabelShade() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.45f), // tessera-check: allow hard-coded-color
+                ),
+            ),
+    )
+}
+
+@Composable
+private fun TileImage(image: ImageBitmap, modifier: Modifier) {
+    androidx.compose.foundation.Image(
+        bitmap = image,
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier,
+    )
+}
+
+private const val SLIDESHOW_MS = 6_000L
+private const val SLIDE_MS = 600
+private const val MOSAIC_MS = 2_000L
+private const val MOSAIC_TURN_MS = 500

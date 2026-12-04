@@ -3,6 +3,7 @@ package tessera.tiles
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 
 data class TileData(
     val id: String,
@@ -23,7 +24,19 @@ data class TileData(
      * true always, false never (a solid colour), null the default (accent tiles do, own-colour tiles don't).
      */
     val photoThrough: Boolean? = null,
+    /** Pictures the tile shows on its front (Windows Phone's live images), in [imageStyle]. */
+    val images: List<ImageBitmap> = emptyList(),
+    val imageStyle: TileImageStyle = TileImageStyle.Slideshow,
 )
+
+/** How a tile shows its [TileData.images]. */
+enum class TileImageStyle {
+    /** One picture at a time, the next sliding up into place (Windows Phone's Photos tile). */
+    Slideshow,
+
+    /** A grid of small pictures, one square changing at a time (Windows Phone's People tile). */
+    Mosaic,
+}
 
 // How a tile with live content alternates between its front and back.
 enum class TileAnimation(val label: String) {

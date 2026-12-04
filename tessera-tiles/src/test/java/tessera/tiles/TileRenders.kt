@@ -103,6 +103,32 @@ class TileRenders {
         }
     }
 
+    // Coloured squares with a number stand in for photos.
+    private fun samplePictures(): List<ImageBitmap> = listOf(0xFF2B5876, 0xFFE76F51, 0xFF2A9D8F, 0xFFE9C46A, 0xFF8E44AD, 0xFF264653)
+        .mapIndexed { i, color ->
+            val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(color.toInt())
+            canvas.drawText("${i + 1}", 80f, 120f, Paint().apply { textSize = 64f; setColor(android.graphics.Color.WHITE) })
+            bitmap.asImageBitmap()
+        }
+
+    @Test
+    fun liveImages() {
+        val pictures = samplePictures()
+        tessera.render("tile-live-images") {
+            TileGrid(tiles = listOf(
+                TileData("people", "People", TileSize.Medium, images = pictures, imageStyle = TileImageStyle.Mosaic, animation = TileAnimation.None),
+                TileData("photos", "Photos", TileSize.Medium, images = pictures, animation = TileAnimation.None),
+                TileData("people-wide", "People", TileSize.Wide, images = pictures, imageStyle = TileImageStyle.Mosaic, animation = TileAnimation.None),
+            ))
+        }
+        val photos = TileData("photos", "Photos", TileSize.Medium, images = pictures, animation = TileAnimation.None)
+        tessera.filmstrip("tile-slideshow", startMs = liveTileDelayMs(photos.id) + 6_000, durationMs = 600, frames = 5) {
+            Box(Modifier.padding(8.dp)) { Tile(photos, cellSize = cell) }
+        }
+    }
+
     @Test
     fun editMode() {
         tessera.render("tile-edit-mode") { TileGrid(tiles = sampleTiles, editingTileId = "calendar", onChangeBackground = {}) }

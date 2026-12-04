@@ -19,6 +19,8 @@ class TileLayoutStore(context: Context) {
         return when (val choice = background(tile.id)) {
             null -> sized
             TileBackgroundChoice.Photo -> sized.copy(photoThrough = true)
+            // The pictures themselves are added by the launcher, which loads them.
+            TileBackgroundChoice.LiveImages -> sized.copy(photoThrough = false)
             TileBackgroundChoice.Accent -> sized.copy(accentOverride = null, photoThrough = false)
             is TileBackgroundChoice.Fixed -> sized.copy(accentOverride = Color(choice.argb), photoThrough = false)
         }
@@ -29,6 +31,7 @@ class TileLayoutStore(context: Context) {
         null -> null
         "photo" -> TileBackgroundChoice.Photo
         "accent" -> TileBackgroundChoice.Accent
+        "live" -> TileBackgroundChoice.LiveImages
         else -> value.toIntOrNull()?.let { TileBackgroundChoice.Fixed(it) }
     }
 
@@ -37,6 +40,7 @@ class TileLayoutStore(context: Context) {
             null -> null
             TileBackgroundChoice.Photo -> "photo"
             TileBackgroundChoice.Accent -> "accent"
+            TileBackgroundChoice.LiveImages -> "live"
             is TileBackgroundChoice.Fixed -> choice.argb.toString()
         }
         prefs.edit().apply { if (value == null) remove("bg_$tileId") else putString("bg_$tileId", value) }.apply()

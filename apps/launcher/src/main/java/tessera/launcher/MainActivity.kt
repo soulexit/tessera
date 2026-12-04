@@ -167,6 +167,35 @@ class MainActivity : ComponentActivity() {
                 // The tile whose background dropdown is open (from its edit button), if any.
                 var colorTileId by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(editingTileId) { if (colorTileId != editingTileId) colorTileId = null }
+
+                // Live images for tiles set to show them: loaded when needed, again on each return.
+                var liveRevision by remember { mutableStateOf(0) }
+                var livePhotos by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+                var livePeople by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+                // Which kinds of pictures any tile is set to show: the built-in Photos and People
+                // tiles, and pinned gallery or contacts apps.
+                val wantsLive = remember(layoutRevision, pinnedRevision) {
+                    val candidates = listOf(TileData("photos", ""), TileData("people", "")) +
+                        pinnedStore.getPinnedPackages().map { TileData("pinned_$it", "", packageName = it) }
+                    LiveImageKind.entries.associateWith { kind ->
+                        candidates.any { LiveImageKind.of(it) == kind && layoutStore.background(it.id) == TileBackgroundChoice.LiveImages }
+                    }
+                }
+                LaunchedEffect(wantsLive, liveRevision) {
+                    livePhotos = if (wantsLive[LiveImageKind.Photos] == true) withContext(Dispatchers.IO) {
+                        LiveImageSources.load(context, LiveImageKind.Photos)
+                    } else emptyList()
+                    livePeople = if (wantsLive[LiveImageKind.People] == true) withContext(Dispatchers.IO) {
+                        LiveImageSources.load(context, LiveImageKind.People)
+                    } else emptyList()
+                }
+                // Asked for the first time a tile is set to live images.
+                var pendingLive by remember { mutableStateOf<String?>(null) }
+                val livePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    pendingLive?.let { id -> if (granted) { layoutStore.setBackground(id, TileBackgroundChoice.LiveImages); layoutRevision++ } }
+                    pendingLive = null
+                    liveRevision++
+                }
                 BackHandler(enabled = editingTileId != null) { editingTileId = null }
                 var nextEventText by remember { mutableStateOf<String?>(null) }
                 var missedCalls by remember { mutableStateOf<MissedCalls?>(null) }
@@ -269,7 +298,7 @@ class MainActivity : ComponentActivity() {
                     demoTiles.filterNot { layoutStore.isRemoved(it.id) }.mapNotNull { it.packageName }.toSet()
                 }
 
-                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm) {
+                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm, livePhotos, livePeople) {
                     val pinnedPackages = pinnedStore.getPinnedPackages()
                     val pinnedTiles = pinnedPackages.mapNotNull { pkg ->
                         if (pkg in demoPackages) return@mapNotNull null
@@ -287,6 +316,17 @@ class MainActivity : ComponentActivity() {
                     val baseTiles = layoutStore.arrange(demoTiles.filterNot { layoutStore.isRemoved(it.id) } + pinnedTiles)
                         .map { layoutStore.apply(it) }
                     baseTiles.map { tile ->
+                        if (layoutStore.background(tile.id) == TileBackgroundChoice.LiveImages) {
+                            val kind = LiveImageKind.of(tile)
+                            val pictures = when (kind) {
+                                LiveImageKind.Photos -> livePhotos
+                                LiveImageKind.People -> livePeople
+                                null -> emptyList()
+                            }
+                            if (kind != null && pictures.isNotEmpty()) {
+                                return@map tile.copy(images = pictures, imageStyle = kind.style, iconDrawable = null)
+                            }
+                        }
                         if (tile.id == "calendar") {
                             val locale = Locale.getDefault()
                             // Wide and large tiles have room for the whole date under the day.
@@ -391,9 +431,17 @@ class MainActivity : ComponentActivity() {
                                                     current = layoutStore.background(tile.id),
                                                     photoThroughTiles = startPhoto != null &&
                                                         settings.startBackground == StartBackground.PhotoThroughTiles,
+                                                    liveImages = LiveImageKind.of(tile),
                                                     onChoose = { choice ->
-                                                        layoutStore.setBackground(tile.id, choice)
-                                                        layoutRevision++
+                                                        val kind = LiveImageKind.of(tile)
+                                                        if (choice == TileBackgroundChoice.LiveImages && kind != null && !kind.allowed(context)) {
+                                                            pendingLive = tile.id
+                                                            livePermission.launch(kind.permission)
+                                                        } else {
+                                                            layoutStore.setBackground(tile.id, choice)
+                                                            layoutRevision++
+                                                            if (choice == TileBackgroundChoice.LiveImages) liveRevision++
+                                                        }
                                                         colorTileId = null
                                                     },
                                                 )

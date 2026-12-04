@@ -33,6 +33,9 @@ sealed interface TileBackgroundChoice {
 
     /** One of the accent colours, solid. */
     data class Fixed(val argb: Int) : TileBackgroundChoice
+
+    /** Live images: photos for a Photos tile, contacts' photos for a People tile. */
+    data object LiveImages : TileBackgroundChoice
 }
 
 /**
@@ -46,6 +49,8 @@ fun TileColorMenu(
     current: TileBackgroundChoice?,
     photoThroughTiles: Boolean,
     onChoose: (TileBackgroundChoice) -> Unit,
+    /** What live images this tile can show (photos, contacts), or null if none. */
+    liveImages: LiveImageKind? = null,
 ) {
     Column(
         modifier = Modifier
@@ -54,7 +59,12 @@ fun TileColorMenu(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         if (photoThroughTiles) {
-            MenuItem("photo", current == TileBackgroundChoice.Photo) { onChoose(TileBackgroundChoice.Photo) }
+            // "default": the start photo shows through, as accent tiles do in this mode.
+            MenuItem("default", current == TileBackgroundChoice.Photo) { onChoose(TileBackgroundChoice.Photo) }
+        }
+        if (liveImages != null) {
+            val label = if (liveImages == LiveImageKind.Photos) "live images: your photos" else "live images: contact photos"
+            MenuItem(label, current == TileBackgroundChoice.LiveImages) { onChoose(TileBackgroundChoice.LiveImages) }
         }
         MenuItem("accent color", current == TileBackgroundChoice.Accent) { onChoose(TileBackgroundChoice.Accent) }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) {

@@ -24,6 +24,12 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Live images on the Photos and People tiles, when chosen in edit mode. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Missed calls on the Phone tile. -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- The navigation bar's key-press vibration. -->
