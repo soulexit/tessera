@@ -54,11 +54,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tessera">
 
-        <!-- singleTask: Home reaches the running start screen (onNewIntent), which returns to its start page. -->
+        <!-- singleTask: Home reaches the running start screen (onNewIntent), which returns to its start page.
+             configChanges: rotating re-lays the start screen out instead of rebuilding it (and reloading every app). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

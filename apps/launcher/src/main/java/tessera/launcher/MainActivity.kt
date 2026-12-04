@@ -44,6 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import tessera.tiles.TileBackdrop
 import tessera.tiles.LocalTileBackdrop
 import tessera.core.TesseraBackgrounds
@@ -395,7 +400,27 @@ class MainActivity : ComponentActivity() {
                     ) { page ->
                         when (page) {
                             0 -> {
-                                Column(
+                                // Landscape: the tiles at half their portrait size, flowing across as many columns
+                                // as the left three quarters hold (so they fit the short screen); "All apps" in
+                                // the right quarter. Portrait is unchanged.
+                                val configuration = LocalConfiguration.current
+                                val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                                val portraitCell = (minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp - 24.dp) / 6
+                                val landscapeCell = portraitCell * 0.5f
+                                // Even, so wide and large tiles always line up with the others.
+                                val landscapeColumns = (((configuration.screenWidthDp.dp * 0.75f - 24.dp) / landscapeCell).toInt() / 2 * 2)
+                                    .coerceAtLeast(6)
+                                val allAppsLink: @Composable () -> Unit = {
+                                    Text(
+                                        text = "All apps →",
+                                        fontFamily = TesseraFontFamily,
+                                        fontWeight = FontWeight.Light,
+                                        fontSize = 20.sp,
+                                        color = TesseraTheme.colors.textPrimary,
+                                        modifier = Modifier.clickable { scope.launch { pagerState.animateScrollToPage(1) } },
+                                    )
+                                }
+                                Row(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .statusBarsPadding()
@@ -404,6 +429,9 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     CompositionLocalProvider(LocalTileBackdrop provides tileBackdrop) {
                                         TileGrid(
+                                            modifier = if (landscape) Modifier.fillMaxWidth(0.75f) else Modifier,
+                                            columns = if (landscape) landscapeColumns else null,
+                                            cellSize = if (landscape) landscapeCell else null,
                                             tiles = allTiles,
                                             editingTileId = editingTileId,
                                             onTileLongClick = { editingTileId = it.id },
@@ -476,28 +504,23 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             },
-                                            endContent = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(top = 24.dp, bottom = 80.dp, end = 4.dp),
-                                                    contentAlignment = Alignment.CenterEnd,
-                                                ) {
-                                                    Text(
-                                                        text = "All apps →",
-                                                        fontFamily = TesseraFontFamily,
-                                                        fontWeight = FontWeight.Light,
-                                                        fontSize = 20.sp,
-                                                        color = TesseraTheme.colors.textPrimary,
-                                                        modifier = Modifier.clickable {
-                                                            scope.launch {
-                                                                pagerState.animateScrollToPage(1)
-                                                            }
-                                                        },
-                                                    )
+                                            endContent = if (landscape) null else {
+                                                {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(top = 24.dp, bottom = 80.dp, end = 4.dp),
+                                                        contentAlignment = Alignment.CenterEnd,
+                                                    ) { allAppsLink() }
                                                 }
                                             },
                                         )
+                                    }
+                                    if (landscape) {
+                                        Box(
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.Center,
+                                        ) { allAppsLink() }
                                     }
                                 }
                             }

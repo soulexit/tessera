@@ -224,7 +224,7 @@ private fun TileFront(
             TileSize.Medium -> 72.dp
             TileSize.Wide -> 88.dp
             TileSize.Large -> 128.dp
-        }
+        } * (cellSize / REFERENCE_CELL)
         val glyphSize = when (data.size) {
             TileSize.Small -> 24.dp
             TileSize.Medium, TileSize.Wide -> 40.dp

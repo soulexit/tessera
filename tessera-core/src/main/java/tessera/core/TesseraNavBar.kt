@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,29 +41,42 @@ fun TesseraNavBar(
     modifier: Modifier = Modifier,
     height: Dp = 48.dp,
     onTouchDown: () -> Unit = {},
+    /** Down a side of the screen (landscape): [height] is then its width, back at the bottom. */
+    vertical: Boolean = false,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color.Black)
-            .height(height),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack)
-        NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart)
-        NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents)
+    if (vertical) {
+        Column(
+            modifier = modifier
+                .fillMaxHeight()
+                .background(Color.Black)
+                .width(height),
+        ) {
+            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.weight(1f).fillMaxWidth())
+            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.weight(1f).fillMaxWidth())
+            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.weight(1f).fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .height(height),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.weight(1f).fillMaxHeight())
+            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.weight(1f).fillMaxHeight())
+            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.weight(1f).fillMaxHeight())
+        }
     }
 }
 
 @Composable
-private fun RowScope.NavBarButton(icon: Int, description: String, onTouchDown: () -> Unit, onClick: () -> Unit) {
+private fun NavBarButton(icon: Int, description: String, onTouchDown: () -> Unit, onClick: () -> Unit, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     LaunchedEffect(pressed) { if (pressed) onTouchDown() }
     Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
+        modifier = modifier
             // Windows Phone's pressed state: the whole button lit as a flat rectangle, no ripple.
             .background(if (pressed) Color.White.copy(alpha = PRESSED_ALPHA) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),

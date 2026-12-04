@@ -78,6 +78,9 @@ fun TileGrid(
     /** The tile whose dropdown is open (e.g. after its background button), drawn full width under it. */
     menuTileId: String? = null,
     menu: @Composable (TileData) -> Unit = {},
+    /** Columns and cell size to use instead of fitting the width, e.g. smaller tiles in landscape. */
+    columns: Int? = null,
+    cellSize: Dp? = null,
     /** Moves a tile to [toIndex] in [tiles]; set it to let tiles be dragged around (hold, then drag). */
     onMoveTile: ((tile: TileData, toIndex: Int) -> Unit)? = null,
     endContent: @Composable (() -> Unit)? = null,
@@ -86,8 +89,8 @@ fun TileGrid(
     // corner buttons that hang outside a tile can still receive taps.
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val usableWidth = maxWidth - SIDE_MARGIN * 2
-        val gridColumns = if (usableWidth < 400.dp) 6 else 8
-        val cellSize = usableWidth / gridColumns
+        val gridColumns = columns ?: if (usableWidth < 400.dp) 6 else 8
+        val cellSize = cellSize ?: (usableWidth / gridColumns)
 
         val placement = remember(tiles, gridColumns) {
             layoutTiles(tiles, gridColumns)
