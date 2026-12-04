@@ -8,13 +8,13 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 | Path | What it is |
 |---|---|
 | `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, `TesseraQuickActions` (action center catalog), `TesseraBackgrounds`, phone shell pieces: `TesseraStatusBar`, `TesseraVolumeBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
-| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraPanorama`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraContextMenu`, `TesseraSoundPickerPage`, `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
+| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraPanorama`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraContextMenu`, `TesseraSoundPickerPage`, `TesseraPhotoViewer` (swipe-through pictures, shared by Files and Gallery), `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
 | `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile; `TileBackdrop` for photo backgrounds |
 | `tessera-contacts` | `Contacts` (contacts, favourites, number lookup, WhatsApp check), `CallHistory`, `ContactPhoto`: shared by People and Phone |
 | `tessera-weather` | `WeatherScene` (animated skies), `Forecast`, `OpenMeteo` (forecast and place search, no key), `SharedWeather` (the Weather app's forecast for the launcher's tile and lock screen) |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
-| `apps/*` | Reference apps: launcher, calculator, calendar, clock (Clock & Alarms), files, messaging, people, phone, settings, weather. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar, volume bar and lock screen over Android's (no root) |
+| `apps/*` | Reference apps: launcher, calculator, calendar, clock (Clock & Alarms), files, gallery, messaging, people, phone, settings, weather. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar, volume bar and lock screen over Android's (no root) |
 
 ## Build
 
@@ -111,6 +111,7 @@ newer Android; an Android 10 phone crashed on one (`ContentProvider.requireConte
 - **Force-stopping the launcher turns the system bars off.** Android removes a force-stopped app's accessibility service from the enabled list; reinstalling keeps it. Test with `adb install -r`, not `am force-stop`.
 - **EMUI doesn't reconnect the notification listener after an update.** The launcher works around it (`TesseraNotificationService.rebindIfNeeded`: turns its own listener component off and on); check `dumpsys notification` "Live notification listeners" if the action center is empty.
 - **Install Tessera Weather before the launcher.** The launcher reads the forecast with `tessera.permission.READ_WEATHER`, a signature permission Weather declares; same rule as below.
+- **EMUI won't start Tessera Settings for another app's background work.** Just after Settings is reinstalled, the launcher's service couldn't read the shared settings (Settings wasn't running, and EMUI didn't start it), so the bars fell back to the dark defaults. `TesseraSettings.read` now falls back to the last values that app read, and `rememberTesseraSettings` retries until Settings answers.
 - **Install Tessera Settings before the apps that change shared settings.** `tessera.permission.CHANGE_SETTINGS` is a signature permission Tessera Settings declares; an app installed before it doesn't get it until reinstalled.
 - **`uiautomator dump` pauses accessibility services.** It takes over Android's accessibility connection, so Tessera's system bars and lock screen vanish while it runs. Don't use it to test them; tap by coordinates from a screenshot instead.
 - **Judge speed on release builds.** Debug builds run Compose unoptimised: on the A51 the start screen had 22% janky frames in debug and under 8% in release. Install `./gradlew :apps:<app>:assembleRelease` (signed with the debug key, so it replaces a debug install) before judging performance, and check `adb shell dumpsys gfxinfo <package>`.

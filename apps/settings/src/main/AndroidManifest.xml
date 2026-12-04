@@ -43,6 +43,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Gallery's "use as start/lock background": only Tessera's own apps may hand a photo over. -->
+        <activity
+            android:name=".SetBackgroundActivity"
+            android:exported="true"
+            android:permission="tessera.permission.CHANGE_SETTINGS"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Settings are readable by everyone (they only hold the look); photos only for Tessera's apps.
              Only Tessera's apps may change settings, and only the few the provider allows. -->
         <provider
