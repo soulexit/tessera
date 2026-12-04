@@ -1,8 +1,7 @@
 package tessera.controls
 
 import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
+import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -14,7 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraTheme
@@ -49,29 +50,31 @@ fun TesseraSoundPickerPage(
     usage: Int = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
 ) {
     val context = LocalContext.current
-    var ringtone by remember { mutableStateOf<Ringtone?>(null) }
+    val scope = rememberCoroutineScope()
+    // A media player of our own: opening a sound can be slow (Android's ringtone player does it on
+    // the main thread, which froze the page), so it's opened in the background and starts when ready.
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
     fun stop() {
-        ringtone?.stop()
-        ringtone = null
+        player?.let { p -> runCatching { p.stop() }; p.release() }
+        player = null
     }
     fun play() {
         stop()
         val uri = previewUri(selected) ?: return
-        ringtone = runCatching {
-            RingtoneManager.getRingtone(context, uri)?.apply {
-                audioAttributes = AudioAttributes.Builder().setUsage(usage).build()
-                play()
-            }
-        }.getOrNull()
-    }
-    // Shows "play" again when a short sound ends by itself.
-    LaunchedEffect(ringtone) {
-        while (ringtone != null) {
-            delay(300)
-            if (ringtone?.isPlaying == false) ringtone = null
+        val p = MediaPlayer()
+        player = p
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(usage).build())
+        p.setOnPreparedListener { if (player === p) it.start() }
+        p.setOnCompletionListener { if (player === p) stop() }
+        p.setOnErrorListener { _, _, _ -> if (player === p) stop(); true }
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                p.setDataSource(context, uri)
+                p.prepareAsync()
+            }.onFailure { withContext(Dispatchers.Main) { if (player === p) stop() } }
         }
     }
-    DisposableEffect(Unit) { onDispose { ringtone?.stop() } }
+    DisposableEffect(Unit) { onDispose { player?.release() } }
     BackHandler { stop(); onCancel() }
 
     val accent = TesseraTheme.colors.accent
@@ -79,7 +82,7 @@ fun TesseraSoundPickerPage(
         appTitle = appTitle,
         title = title,
         appBar = {
-            if (ringtone != null) {
+            if (player != null) {
                 TesseraAppBarButton(TesseraIcons.Pause, "stop") { stop() }
             } else {
                 TesseraAppBarButton(TesseraIcons.Play, "play", enabled = previewUri(selected) != null) { play() }
