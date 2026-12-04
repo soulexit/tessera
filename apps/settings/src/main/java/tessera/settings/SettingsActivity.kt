@@ -29,8 +29,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
+import tessera.core.TesseraBackgrounds
+import tessera.core.StartBackground
+import tessera.core.LockBackground
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +61,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import tessera.controls.TesseraListPickerPage
+import tessera.controls.TesseraOption
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraToggleSwitch
 import tessera.core.ClockFormat
+import tessera.core.QuickActionInfo
+import tessera.core.TesseraQuickActions
 import tessera.core.TesseraAccents
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraTheme
@@ -62,6 +80,7 @@ private enum class Category(val title: String, val summary: String) {
     StartTheme("start+theme", "background, accent color"),
     DateTime("date+time", "clock format"),
     LockScreen("lock screen", "Tessera's lock screen on every wake"),
+    NotificationsActions("notifications+actions", "quick actions in the action center"),
     SystemBars("system bars", "status bar, action center, navigation bar"),
 }
 
@@ -87,6 +106,7 @@ private fun SettingsApp() {
         Category.StartTheme -> StartThemePage()
         Category.DateTime -> DateTimePage()
         Category.LockScreen -> LockScreenPage()
+        Category.NotificationsActions -> NotificationsActionsPage()
         Category.SystemBars -> SystemBarsPage()
     }
 }
@@ -136,6 +156,21 @@ private fun StartThemePage() {
         Option("follow phone", settings.themeMode == ThemeMode.FollowPhone,
             if (isSystemInDarkTheme()) "dark right now" else "light right now",
         ) { store.setThemeMode(ThemeMode.FollowPhone) }
+
+        val chooseStart = rememberPhotoChooser<StartBackground>(TesseraBackgrounds.START) { store.setStartBackground(it) }
+        SectionLabel("start background")
+        Option("theme color", settings.startBackground == StartBackground.Theme, null) {
+            store.setStartBackground(StartBackground.Theme)
+        }
+        Option("photo through tiles", settings.startBackground == StartBackground.PhotoThroughTiles, "Windows Phone 8.1: the photo shows in accent tiles") {
+            if (settings.startPhotoVersion == 0L) chooseStart(StartBackground.PhotoThroughTiles) else store.setStartBackground(StartBackground.PhotoThroughTiles)
+        }
+        Option("full-screen photo", settings.startBackground == StartBackground.FullPhoto, "Windows 10 Mobile: the photo behind see-through tiles") {
+            if (settings.startPhotoVersion == 0L) chooseStart(StartBackground.FullPhoto) else store.setStartBackground(StartBackground.FullPhoto)
+        }
+        ActionLink("choose photo") {
+            chooseStart(if (settings.startBackground == StartBackground.Theme) StartBackground.PhotoThroughTiles else settings.startBackground)
+        }
 
         SectionLabel("accent color")
         Text(
@@ -220,6 +255,88 @@ private fun SystemBarsPage() {
 }
 
 @Composable
+private fun NotificationsActionsPage() {
+    val store = rememberStore()
+    val settings = TesseraTheme.settings
+    val slots = settings.quickActionSlots
+    var picking by rememberSaveable { mutableStateOf<Int?>(null) }
+    BackHandler(enabled = picking != null) { picking = null }
+
+    picking?.let { slot ->
+        TesseraListPickerPage(
+            appTitle = "SETTINGS",
+            title = "choose quick action",
+            options = TesseraQuickActions.all.map { TesseraOption(it.label, it.id) },
+            selected = slots[slot],
+            onSelect = { id ->
+                // Picking one that's already in another slot swaps the two, which is also how to reorder.
+                val updated = slots.toMutableList()
+                val other = updated.indexOf(id)
+                if (other >= 0) updated[other] = updated[slot]
+                updated[slot] = id
+                store.setQuickActions(updated)
+                picking = null
+            },
+        )
+        return
+    }
+
+    SettingsPage(Category.NotificationsActions.title) {
+        SectionLabel("quick actions")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+            slots.chunked(TesseraQuickActions.PER_ROW).forEachIndexed { row, ids ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ids.forEachIndexed { column, id ->
+                        val info = TesseraQuickActions.info(id) ?: return@forEachIndexed
+                        QuickActionSlot(info, Modifier.weight(1f)) { picking = row * TesseraQuickActions.PER_ROW + column }
+                    }
+                }
+            }
+        }
+        Footnote(
+            "Tap a slot to choose what goes there; choosing one that's already in another slot swaps them. " +
+                "The first row shows when the action center is collapsed, all rows when it's expanded.",
+        )
+
+        SectionLabel("rows when expanded")
+        TesseraQuickActions.rowChoices.forEach { rows ->
+            Option("$rows rows", settings.quickActionRows == rows, null) { store.setQuickActionRows(rows) }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** A slot as the action center shows it: accent square, icon top-left, label bottom-left. */
+@Composable
+private fun QuickActionSlot(info: QuickActionInfo, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .height(70.dp)
+            .background(TesseraTheme.colors.accent)
+            .clickable { onClick() }
+            .padding(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(info.icon),
+            contentDescription = null,
+            tint = TesseraTheme.colors.textOnAccent,
+            modifier = Modifier.align(Alignment.TopStart).size(20.dp),
+        )
+        Text(
+            text = info.label,
+            fontFamily = TesseraFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 13.sp,
+            color = TesseraTheme.colors.textOnAccent,
+            maxLines = 2,
+            lineHeight = 14.sp,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+    }
+}
+
+@Composable
 private fun LockScreenPage() {
     val context = LocalContext.current
     val store = rememberStore()
@@ -227,8 +344,22 @@ private fun LockScreenPage() {
     val barsOn = remember { isNavBarServiceOn(context) }
     val androidSecure = remember { context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
 
+    val settings = TesseraTheme.settings
+    val chooseLock = rememberPhotoChooser<Unit>(TesseraBackgrounds.LOCK) { store.setLockBackground(LockBackground.Photo) }
+
     SettingsPage(Category.LockScreen.title) {
         SwitchRow("tessera lock screen", on) { store.setLockScreen(it) }
+
+        SectionLabel("background")
+        Option("none", settings.lockBackground == LockBackground.None, null) { store.setLockBackground(LockBackground.None) }
+        Option("photo", settings.lockBackground == LockBackground.Photo, null) {
+            if (settings.lockPhotoVersion == 0L) chooseLock(Unit) else store.setLockBackground(LockBackground.Photo)
+        }
+        Option("Bing", settings.lockBackground == LockBackground.Bing, "Bing's image of the day; downloads once a day") {
+            store.setLockBackground(LockBackground.Bing)
+        }
+        ActionLink("choose photo") { chooseLock(Unit) }
+
         if (!barsOn) {
             Footnote("Needs Tessera's system bars: turn them on under system bars first.")
         }
@@ -279,6 +410,46 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             color = TesseraTheme.colors.textPrimary,
         )
         TesseraToggleSwitch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** An accent-coloured text action, like Windows Phone's links in settings. */
+@Composable
+private fun ActionLink(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        fontFamily = TesseraFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 18.sp,
+        color = TesseraTheme.colors.accent,
+        modifier = Modifier
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+    )
+}
+
+/**
+ * Opens Android's photo picker (no storage permission needed) and saves the photo for [which];
+ * then calls [onSaved] with whatever was passed when it was opened.
+ */
+@Composable
+private fun <T : Any> rememberPhotoChooser(which: String, onSaved: (T) -> Unit): (T) -> Unit {
+    val context = LocalContext.current
+    val store = rememberStore()
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<T?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val then = pending
+        pending = null
+        if (uri == null || then == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { store.saveBackground(which, uri) }
+            if (saved) onSaved(then) else Toast.makeText(context, "Couldn't read that photo", Toast.LENGTH_SHORT).show()
+        }
+    }
+    return { then ->
+        pending = then
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 }
 

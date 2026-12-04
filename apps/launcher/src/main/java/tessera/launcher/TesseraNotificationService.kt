@@ -112,6 +112,19 @@ object NotificationStore {
         if (notification.autoCancel) service?.cancelNotification(notification.key)
     }
 
+    /** Quiet hours (Do Not Disturb) is on: anything but "all notifications". */
+    fun quietHoursOn(): Boolean =
+        service?.let { it.currentInterruptionFilter != NotificationListenerService.INTERRUPTION_FILTER_ALL } ?: false
+
+    /** Turns quiet hours on (priority only) or off. False if Tessera has no notification access. */
+    fun setQuietHours(on: Boolean): Boolean {
+        val listener = service ?: return false
+        listener.requestInterruptionFilter(
+            if (on) NotificationListenerService.INTERRUPTION_FILTER_PRIORITY else NotificationListenerService.INTERRUPTION_FILTER_ALL,
+        )
+        return true
+    }
+
     /** Clears every notification that can be cleared (as the system shade's "clear all" does). */
     fun clearAll() {
         service?.cancelAllNotifications()

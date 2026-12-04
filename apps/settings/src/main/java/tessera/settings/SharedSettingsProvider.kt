@@ -5,7 +5,10 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import tessera.core.TesseraBackgrounds
 import tessera.core.TesseraSettings
+import java.io.FileNotFoundException
 
 // Publishes the shared settings as key/value rows. Read-only: other apps can't change them.
 class SharedSettingsProvider : ContentProvider() {
@@ -24,7 +27,20 @@ class SharedSettingsProvider : ContentProvider() {
         return cursor
     }
 
-    override fun getType(uri: Uri): String = "vnd.android.cursor.dir/vnd.tessera.settings"
+    override fun getType(uri: Uri): String =
+        if (backgroundName(uri) != null) "image/jpeg" else "vnd.android.cursor.dir/vnd.tessera.settings"
+
+    // The chosen start and lock photos, read-only. The manifest limits /background to Tessera's own apps.
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+        if (mode != "r") throw SecurityException("Backgrounds are read-only")
+        val name = backgroundName(uri) ?: throw FileNotFoundException(uri.toString())
+        val file = SettingsStore.backgroundFile(checkNotNull(context), name)
+        if (!file.exists()) throw FileNotFoundException(uri.toString())
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    private fun backgroundName(uri: Uri): String? = uri.pathSegments.takeIf { it.size == 2 && it[0] == "background" }
+        ?.get(1)?.takeIf { it == TesseraBackgrounds.START || it == TesseraBackgrounds.LOCK }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? =
         throw UnsupportedOperationException("Shared settings are read-only")

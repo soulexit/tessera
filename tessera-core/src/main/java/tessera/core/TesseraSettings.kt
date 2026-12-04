@@ -32,7 +32,19 @@ data class TesseraSharedSettings(
     val navBarVibration: Boolean = true,
     /** Whether Tessera's lock screen shows each time the screen wakes (needs the system bars). */
     val lockScreen: Boolean = true,
+    /** The action center's quick actions, in order (ids from [TesseraQuickActions]). Empty: the default order. */
+    val quickActions: List<String> = emptyList(),
+    /** Rows of quick actions when the action center is expanded (see [TesseraQuickActions.rowChoices]). */
+    val quickActionRows: Int = TesseraQuickActions.DEFAULT_ROWS,
+    val startBackground: StartBackground = StartBackground.Theme,
+    val lockBackground: LockBackground = LockBackground.None,
+    /** Changes whenever a new start or lock photo is chosen, so apps know to load it again. */
+    val startPhotoVersion: Long = 0,
+    val lockPhotoVersion: Long = 0,
 ) {
+    /** The quick actions to show, one per slot. */
+    val quickActionSlots: List<String> get() = TesseraQuickActions.slots(quickActions, quickActionRows)
+
     fun use24Hour(context: Context): Boolean = when (clockFormat) {
         ClockFormat.FollowPhone -> DateFormat.is24HourFormat(context)
         ClockFormat.TwelveHour -> false
@@ -56,6 +68,12 @@ object TesseraSettings {
     const val KEY_THEME = "theme"
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
     const val KEY_LOCK_SCREEN = "lock_screen"
+    const val KEY_QUICK_ACTIONS = "quick_actions"
+    const val KEY_QUICK_ACTION_ROWS = "quick_action_rows"
+    const val KEY_START_BACKGROUND = "start_background"
+    const val KEY_LOCK_BACKGROUND = "lock_background"
+    const val KEY_START_PHOTO_VERSION = "start_photo_version"
+    const val KEY_LOCK_PHOTO_VERSION = "lock_photo_version"
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -80,6 +98,15 @@ object TesseraSettings {
                 ?: Defaults.themeMode,
             navBarVibration = values[KEY_NAV_BAR_VIBRATION]?.toBooleanStrictOrNull() ?: Defaults.navBarVibration,
             lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,
+            quickActions = values[KEY_QUICK_ACTIONS]?.split(',')?.filter { it.isNotBlank() } ?: Defaults.quickActions,
+            quickActionRows = values[KEY_QUICK_ACTION_ROWS]?.toIntOrNull()
+                ?.takeIf { it in TesseraQuickActions.rowChoices } ?: Defaults.quickActionRows,
+            startBackground = values[KEY_START_BACKGROUND]
+                ?.let { name -> StartBackground.entries.firstOrNull { it.name == name } } ?: Defaults.startBackground,
+            lockBackground = values[KEY_LOCK_BACKGROUND]
+                ?.let { name -> LockBackground.entries.firstOrNull { it.name == name } } ?: Defaults.lockBackground,
+            startPhotoVersion = values[KEY_START_PHOTO_VERSION]?.toLongOrNull() ?: 0,
+            lockPhotoVersion = values[KEY_LOCK_PHOTO_VERSION]?.toLongOrNull() ?: 0,
         )
     }
 

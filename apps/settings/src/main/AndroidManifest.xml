@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only apps signed with Tessera's key may read the chosen start and lock photos. -->
+    <permission
+        android:name="tessera.permission.READ_BACKGROUNDS"
+        android:protectionLevel="signature" />
+
     <application
         android:allowBackup="false"
         android:label="Tessera Settings"
@@ -16,10 +21,14 @@
             </intent-filter>
         </activity>
 
-        <!-- Read-only for everyone: it only holds the look (accent, clock format). Only this app writes. -->
+        <!-- Settings are read-only for everyone (they only hold the look); photos only for Tessera's apps. Only this app writes. -->
         <provider
             android:name=".SharedSettingsProvider"
             android:authorities="tessera.settings"
-            android:exported="true" />
+            android:exported="true">
+            <path-permission
+                android:pathPrefix="/background"
+                android:readPermission="tessera.permission.READ_BACKGROUNDS" />
+        </provider>
     </application>
 </manifest>

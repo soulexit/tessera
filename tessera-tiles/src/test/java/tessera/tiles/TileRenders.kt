@@ -1,6 +1,16 @@
 package tessera.tiles
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithText
@@ -50,6 +60,34 @@ class TileRenders {
     @Test
     fun lightTheme() {
         tessera.render("light-tile-edit-mode", darkTheme = false) { TileGrid(tiles = sampleTiles, editingTileId = "calendar") }
+    }
+
+    // A sunset-like gradient stands in for the user's photo.
+    private fun samplePhoto(): ImageBitmap {
+        val bitmap = Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888)
+        val paint = Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, 1200f, intArrayOf(0xFF2B5876.toInt(), 0xFFF4A261.toInt(), 0xFF264653.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        Canvas(bitmap).drawRect(0f, 0f, 540f, 1200f, paint)
+        return bitmap.asImageBitmap()
+    }
+
+    @Test
+    fun photoBackgrounds() {
+        val photo = samplePhoto()
+        tessera.render("tile-photo-through-tiles") {
+            CompositionLocalProvider(LocalTileBackdrop provides TileBackdrop(photo, throughTiles = true)) {
+                TileGrid(tiles = sampleTiles)
+            }
+        }
+        tessera.render("tile-full-photo") {
+            Box {
+                Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                CompositionLocalProvider(LocalTileBackdrop provides TileBackdrop(photo, throughTiles = false)) {
+                    TileGrid(tiles = sampleTiles)
+                }
+            }
+        }
     }
 
     @Test

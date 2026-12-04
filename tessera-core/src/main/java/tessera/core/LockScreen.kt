@@ -31,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +50,7 @@ import java.util.Locale
 
 /**
  * The lock screen. [missedCalls], [messages] and [emails] are shown under the date when above zero,
- * as on Windows Phone.
+ * as on Windows Phone. [background] is a photo behind it (cropped to fill), or plain black.
  */
 @Composable
 fun LockScreen(
@@ -56,6 +59,7 @@ fun LockScreen(
     missedCalls: Int = 0,
     messages: Int = 0,
     emails: Int = 0,
+    background: ImageBitmap? = null,
 ) {
     // The clock moves on at each new minute; the date is in the phone's language and order.
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -119,6 +123,14 @@ fun LockScreen(
             }
             .background(Color.Black),
     ) {
+        if (background != null) {
+            Image(
+                bitmap = background,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         // Bottom gradient for readability
         Box(
             modifier = Modifier

@@ -7,9 +7,9 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 
 | Path | What it is |
 |---|---|
-| `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, phone shell pieces: `TesseraStatusBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
+| `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, `TesseraQuickActions` (action center catalog), `TesseraBackgrounds`, phone shell pieces: `TesseraStatusBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
 | `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
-| `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile |
+| `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile; `TileBackdrop` for photo backgrounds |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
 | `apps/*` | Reference apps: launcher, calendar, messaging, people, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar and lock screen over Android's (no root) |
@@ -104,3 +104,4 @@ newer Android; an Android 10 phone crashed on one (`ContentProvider.requireConte
 - **Pagers centre short pages.** `HorizontalPager` centres page content vertically by default; `TesseraPivot` aligns it to the top, as Windows Phone did.
 - **Overlays outside an activity need a frame clock.** Compose animations started from a service's own coroutine scope crash ("A MonotonicFrameClock is not available"); use `AndroidUiDispatcher.Main`. `NotificationPanelState` does this itself.
 - **Android's shade wins the top edge.** System UI catches pulls from the top before any overlay; `NavBarService` sees the full-height shade window appear, closes it and opens Tessera's action center (never while the phone is locked).
+- **Force-stopping the launcher turns the system bars off.** Android removes a force-stopped app's accessibility service from the enabled list; reinstalling keeps it. Test with `adb install -r`, not `am force-stop`.

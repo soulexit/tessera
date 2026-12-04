@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Defined here too (same key as Tessera Settings), so install order doesn't matter. -->
+    <permission
+        android:name="tessera.permission.READ_BACKGROUNDS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="tessera.permission.READ_BACKGROUNDS" />
+    <!-- Only for the lock screen's Bing image of the day, when chosen. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- A launcher lists every app, so it can't name them in <queries>. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

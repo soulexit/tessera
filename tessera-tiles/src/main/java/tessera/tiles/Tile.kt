@@ -31,6 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
@@ -105,6 +113,11 @@ fun Tile(
         }
     }
 
+    // Where the tile sits on screen, read while drawing, so a photo behind the tiles stays put as they move.
+    val backdrop = LocalTileBackdrop.current
+    var tileInRoot by remember { mutableStateOf(Offset.Zero) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+
     // Windows Phone tilt: the pressed point sinks into the screen and the tile shrinks a little.
     val tiltX = remember { Animatable(0f) }
     val tiltY = remember { Animatable(0f) }
@@ -122,8 +135,9 @@ fun Tile(
                 scaleY = pressScale.value
                 cameraDistance = 12f * density
             }
+            .onGloballyPositioned { tileInRoot = it.positionInRoot(); rootSize = it.findRootCoordinates().size }
             .clipToBounds()
-            .background(tileColor)
+            .then(tileBackground(tileColor, ownColor = data.accentOverride != null, backdrop, { tileInRoot }, { rootSize }))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -309,5 +323,43 @@ private fun TileBack(
             fontSize = 14.sp,
             color = colors.textOnAccent,
         )
+    }
+}
+
+// The tile's own colour, or a window onto the start screen's photo (see TileBackdrop).
+private fun tileBackground(
+    color: Color,
+    ownColor: Boolean,
+    backdrop: TileBackdrop?,
+    position: () -> Offset,
+    root: () -> IntSize,
+): Modifier = when {
+    backdrop == null -> Modifier.background(color)
+    !backdrop.throughTiles -> Modifier.background(color.copy(alpha = color.alpha * backdrop.tileAlpha))
+    ownColor -> Modifier.background(color)
+    else -> Modifier.drawBehind {
+        val image = backdrop.image
+        val screen = root()
+        if (screen.width == 0 || screen.height == 0) {
+            drawRect(color)
+            return@drawBehind
+        }
+        // The photo covers the screen (cropped to fill it); draw the part that lies under this tile.
+        val scale = maxOf(screen.width.toFloat() / image.width, screen.height.toFloat() / image.height)
+        val cropLeft = (image.width * scale - screen.width) / 2
+        val cropTop = (image.height * scale - screen.height) / 2
+        val at = position()
+        val srcLeft = ((at.x + cropLeft) / scale).toInt().coerceIn(0, image.width - 1)
+        val srcTop = ((at.y + cropTop) / scale).toInt().coerceIn(0, image.height - 1)
+        val srcWidth = (size.width / scale).toInt().coerceIn(1, image.width - srcLeft)
+        val srcHeight = (size.height / scale).toInt().coerceIn(1, image.height - srcTop)
+        drawImage(
+            image,
+            srcOffset = IntOffset(srcLeft, srcTop),
+            srcSize = IntSize(srcWidth, srcHeight),
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+        )
+        // A light shade keeps white text readable on bright photos, in either theme. tessera-check: allow hard-coded-color
+        drawRect(Color.Black.copy(alpha = 0.2f))
     }
 }

@@ -7,18 +7,20 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
+import android.nfc.NfcAdapter
+import android.provider.MediaStore
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import tessera.core.QuickToggle
-import tessera.core.TesseraIcons
+import tessera.core.TesseraQuickActions
 
 /**
  * The action center's quick actions, read from the phone and acted on. Without root, Android only
- * lets apps switch brightness, rotation and the flashlight directly; the rest open Android's own
- * panel or settings page for that switch.
+ * lets apps switch brightness, rotation, the flashlight and quiet hours directly; the rest open
+ * Android's own panel or settings page for that switch.
  */
 class QuickActions(private val context: Context) {
     private val cameraManager = context.getSystemService(CameraManager::class.java)
@@ -40,17 +42,26 @@ class QuickActions(private val context: Context) {
         }
     }
 
-    /** The toggles as the phone has them now, in the action center's order. */
-    fun read(): List<QuickToggle> = listOf(
-        QuickToggle("Wi-Fi", wifiOn(), TesseraIcons.Browser, id = WIFI),
-        QuickToggle("Bluetooth", bluetoothOn(), TesseraIcons.Share, id = BLUETOOTH),
-        QuickToggle("Airplane", airplaneOn(), TesseraIcons.Star, id = AIRPLANE),
-        QuickToggle(Brightness.current(context).label, true, TesseraIcons.Brightness, id = BRIGHTNESS),
-        QuickToggle("Location", locationOn(), TesseraIcons.Pin, id = LOCATION),
-        QuickToggle("Rotation", rotationOn(), TesseraIcons.Refresh, id = ROTATION),
-        QuickToggle("Flashlight", torchOn, TesseraIcons.Search, id = FLASHLIGHT),
-        QuickToggle("Battery", batterySaverOn(), TesseraIcons.Settings, id = BATTERY_SAVER),
-    )
+    /** The toggles for [ids] (the action center's slots), as the phone has them now. */
+    fun read(ids: List<String>): List<QuickToggle> = ids.mapNotNull { id ->
+        val info = TesseraQuickActions.info(id) ?: return@mapNotNull null
+        val label = if (id == BRIGHTNESS) Brightness.current(context).label else info.label
+        QuickToggle(label, isOn(id), info.icon, id = id)
+    }
+
+    private fun isOn(id: String): Boolean = when (id) {
+        WIFI -> wifiOn()
+        BLUETOOTH -> bluetoothOn()
+        AIRPLANE -> airplaneOn()
+        BRIGHTNESS -> true
+        LOCATION -> locationOn()
+        ROTATION -> !rotationOn() // "rotation lock" is on when auto-rotate is off
+        FLASHLIGHT -> torchOn
+        BATTERY_SAVER -> batterySaverOn()
+        QUIET_HOURS -> NotificationStore.quietHoursOn()
+        NFC -> runCatching { NfcAdapter.getDefaultAdapter(context)?.isEnabled == true }.getOrDefault(false)
+        else -> false
+    }
 
     /** Acts on a tapped toggle. Returns true if it opened another screen (so the panel should close). */
     fun click(id: String): Boolean = when (id) {
@@ -59,6 +70,19 @@ class QuickActions(private val context: Context) {
         AIRPLANE -> open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
         LOCATION -> open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         BATTERY_SAVER -> open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+        MOBILE_DATA -> open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+        HOTSPOT -> open(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+        NFC -> open(Intent(Settings.Panel.ACTION_NFC))
+        CAST -> open(Intent(Settings.ACTION_CAST_SETTINGS))
+        VPN -> open(Intent(Settings.ACTION_VPN_SETTINGS))
+        CAMERA -> open(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+        ALL_SETTINGS -> open(Intent(Settings.ACTION_SETTINGS))
+        QUIET_HOURS -> if (NotificationStore.setQuietHours(!NotificationStore.quietHoursOn())) {
+            false
+        } else {
+            toast("Allow Tessera to read notifications")
+            open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
         BRIGHTNESS -> if (Brightness.canChange(context)) {
             Brightness.set(context, Brightness.current(context).next)
             false
@@ -110,6 +134,7 @@ class QuickActions(private val context: Context) {
 
     private fun batterySaverOn() = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
 
+    // Ids from TesseraQuickActions.
     private companion object {
         const val WIFI = "wifi"
         const val BLUETOOTH = "bluetooth"
@@ -119,5 +144,13 @@ class QuickActions(private val context: Context) {
         const val ROTATION = "rotation"
         const val FLASHLIGHT = "flashlight"
         const val BATTERY_SAVER = "battery_saver"
+        const val QUIET_HOURS = "quiet_hours"
+        const val MOBILE_DATA = "mobile_data"
+        const val HOTSPOT = "hotspot"
+        const val NFC = "nfc"
+        const val CAST = "cast"
+        const val VPN = "vpn"
+        const val CAMERA = "camera"
+        const val ALL_SETTINGS = "all_settings"
     }
 }

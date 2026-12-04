@@ -37,6 +37,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import tessera.tiles.TileBackdrop
+import tessera.tiles.LocalTileBackdrop
+import tessera.core.TesseraBackgrounds
+import tessera.core.StartBackground
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -148,6 +156,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // The start screen's background photo, chosen in Tessera Settings (start+theme).
+                val settings = TesseraTheme.settings
+                var startPhoto by remember { mutableStateOf<ImageBitmap?>(null) }
+                LaunchedEffect(settings.startBackground, settings.startPhotoVersion) {
+                    startPhoto = if (settings.startBackground == StartBackground.Theme) null else withContext(Dispatchers.IO) {
+                        val screen = context.resources.displayMetrics
+                        TesseraBackgrounds.load(context, TesseraBackgrounds.START, screen.widthPixels, screen.heightPixels)
+                            ?.asImageBitmap()
+                    }
+                }
+                val tileBackdrop = startPhoto?.let { photo ->
+                    TileBackdrop(photo, throughTiles = settings.startBackground == StartBackground.PhotoThroughTiles)
+                }
+
                 val demoTiles = remember {
                     listOf(
                         TileData("phone", "Phone", TileSize.Medium, TesseraIcons.Phone,
@@ -231,6 +253,16 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(colors.background),
                 ) {
+                    // Windows 10 Mobile's full-screen photo, behind the start screen (the app list stays plain).
+                    if (startPhoto != null && settings.startBackground == StartBackground.FullPhoto && pagerState.currentPage == 0) {
+                        Image(
+                            bitmap = startPhoto!!,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))) // tessera-check: allow hard-coded-color
+                    }
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
@@ -244,72 +276,74 @@ class MainActivity : ComponentActivity() {
                                         // The grid adds 16dp of its own above the first row.
                                         .padding(top = 16.dp),
                                 ) {
-                                    TileGrid(
-                                        tiles = allTiles,
-                                        editingTileId = editingTileId,
-                                        onTileLongClick = { editingTileId = it.id },
-                                        onExitEdit = { editingTileId = null },
-                                        onRemoveTile = { tile ->
-                                            val pkg = tile.packageName
-                                            if (tile.id.startsWith("pinned_") && pkg != null) {
-                                                pinnedStore.unpin(pkg)
-                                                layoutStore.forget(tile.id)
-                                                pinnedRevision++
-                                            } else {
-                                                layoutStore.remove(tile.id)
-                                            }
-                                            layoutRevision++
-                                            editingTileId = null
-                                        },
-                                        onResizeTile = { tile ->
-                                            layoutStore.setSize(tile.id, nextTileSize(tile.size))
-                                            layoutRevision++
-                                        },
-                                        onChangeAnimation = { tile ->
-                                            val next = nextTileAnimation(tile.animation)
-                                            layoutStore.setAnimation(tile.id, next)
-                                            layoutRevision++
-                                            Toast.makeText(context, "animation: ${next.label}", Toast.LENGTH_SHORT).show()
-                                        },
-                                        onTileClick = { tile ->
-                                            if (editingTileId != null) {
-                                                // In edit mode a tap picks another tile, or leaves on the chosen one.
-                                                editingTileId = if (tile.id == editingTileId) null else tile.id
-                                            } else {
-                                                // The tiles' turnstile is the transition, so skip Android's own.
-                                                val noTransition = ActivityOptions
-                                                    .makeCustomAnimation(context, 0, 0).toBundle()
-                                                val intent = tile.packageName
-                                                    ?.let { context.packageManager.getLaunchIntentForPackage(it) }
-                                                    ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                if (intent != null) {
-                                                    context.startActivity(intent, noTransition)
-                                                    tile.packageName?.let(openedApp)
+                                    CompositionLocalProvider(LocalTileBackdrop provides tileBackdrop) {
+                                        TileGrid(
+                                            tiles = allTiles,
+                                            editingTileId = editingTileId,
+                                            onTileLongClick = { editingTileId = it.id },
+                                            onExitEdit = { editingTileId = null },
+                                            onRemoveTile = { tile ->
+                                                val pkg = tile.packageName
+                                                if (tile.id.startsWith("pinned_") && pkg != null) {
+                                                    pinnedStore.unpin(pkg)
+                                                    layoutStore.forget(tile.id)
+                                                    pinnedRevision++
+                                                } else {
+                                                    layoutStore.remove(tile.id)
                                                 }
-                                            }
-                                        },
-                                        endContent = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 24.dp, bottom = 80.dp, end = 4.dp),
-                                                contentAlignment = Alignment.CenterEnd,
-                                            ) {
-                                                Text(
-                                                    text = "All apps →",
-                                                    fontFamily = TesseraFontFamily,
-                                                    fontWeight = FontWeight.Light,
-                                                    fontSize = 20.sp,
-                                                    color = TesseraTheme.colors.textPrimary,
-                                                    modifier = Modifier.clickable {
-                                                        scope.launch {
-                                                            pagerState.animateScrollToPage(1)
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        },
-                                    )
+                                                layoutRevision++
+                                                editingTileId = null
+                                            },
+                                            onResizeTile = { tile ->
+                                                layoutStore.setSize(tile.id, nextTileSize(tile.size))
+                                                layoutRevision++
+                                            },
+                                            onChangeAnimation = { tile ->
+                                                val next = nextTileAnimation(tile.animation)
+                                                layoutStore.setAnimation(tile.id, next)
+                                                layoutRevision++
+                                                Toast.makeText(context, "animation: ${next.label}", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onTileClick = { tile ->
+                                                if (editingTileId != null) {
+                                                    // In edit mode a tap picks another tile, or leaves on the chosen one.
+                                                    editingTileId = if (tile.id == editingTileId) null else tile.id
+                                                } else {
+                                                    // The tiles' turnstile is the transition, so skip Android's own.
+                                                    val noTransition = ActivityOptions
+                                                        .makeCustomAnimation(context, 0, 0).toBundle()
+                                                    val intent = tile.packageName
+                                                        ?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                                                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    if (intent != null) {
+                                                        context.startActivity(intent, noTransition)
+                                                        tile.packageName?.let(openedApp)
+                                                    }
+                                                }
+                                            },
+                                            endContent = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(top = 24.dp, bottom = 80.dp, end = 4.dp),
+                                                    contentAlignment = Alignment.CenterEnd,
+                                                ) {
+                                                    Text(
+                                                        text = "All apps →",
+                                                        fontFamily = TesseraFontFamily,
+                                                        fontWeight = FontWeight.Light,
+                                                        fontSize = 20.sp,
+                                                        color = TesseraTheme.colors.textPrimary,
+                                                        modifier = Modifier.clickable {
+                                                            scope.launch {
+                                                                pagerState.animateScrollToPage(1)
+                                                            }
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                             1 -> {

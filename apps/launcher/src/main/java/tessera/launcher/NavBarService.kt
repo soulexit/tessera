@@ -51,7 +51,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import tessera.core.LockBackground
 import tessera.core.LockScreen
+import tessera.core.TesseraBackgrounds
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import tessera.core.NotificationPanel
 import tessera.core.TesseraSettings
 import tessera.core.NotificationPanelState
@@ -106,7 +114,13 @@ class NavBarService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> unlockedAt = System.currentTimeMillis()
+                Intent.ACTION_USER_PRESENT -> {
+                    unlockedAt = System.currentTimeMillis()
+                    // Android's own secure lock was unlocked behind ours (a fingerprint, or a PIN):
+                    // the user is through, so ours steps aside too. With no secure lock, Android
+                    // reports this as soon as the screen turns on, so then ours stays.
+                    if (keyguard?.isDeviceSecure == true) hideLockScreen()
+                }
                 Intent.ACTION_SCREEN_OFF -> if (TesseraSettings.read(context).lockScreen) showLockScreen()
             }
             updateLocked()
@@ -258,7 +272,20 @@ class NavBarService : AccessibilityService() {
     private fun LockScreenContent() {
         val list by NotificationStore.list.collectAsState()
         val counts = remember(list) { NotificationStore.lockScreenCounts(this, list) }
+        val settings = TesseraTheme.settings
+        val screen = screenSize()
+        val background by produceState<ImageBitmap?>(null, settings.lockBackground, settings.lockPhotoVersion) {
+            value = withContext(Dispatchers.IO) {
+                when (settings.lockBackground) {
+                    LockBackground.None -> null
+                    LockBackground.Photo ->
+                        TesseraBackgrounds.load(this@NavBarService, TesseraBackgrounds.LOCK, screen.width(), screen.height())
+                    LockBackground.Bing -> BingImage.today(this@NavBarService)?.let { BitmapFactory.decodeFile(it.path) }
+                }?.asImageBitmap()
+            }
+        }
         LockScreen(
+            background = background,
             onUnlock = { hideLockScreen() },
             missedCalls = counts.calls,
             messages = counts.messages,
@@ -347,10 +374,11 @@ class NavBarService : AccessibilityService() {
         val access by NotificationStore.connected.collectAsState()
         val use24Hour = TesseraTheme.settings.use24Hour(LocalContext.current)
         // The switches and the time are read each time it opens; the switches again after each tap.
-        var toggles by remember { mutableStateOf(quickActions.read()) }
+        val slots = TesseraTheme.settings.quickActionSlots
+        var toggles by remember(slots) { mutableStateOf(quickActions.read(slots)) }
         var openedAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(Unit) {
-            toggles = quickActions.read()
+            toggles = quickActions.read(slots)
             openedAt = System.currentTimeMillis()
         }
         val rows = remember(list, openedAt, use24Hour) { notificationItems.rows(list, openedAt, use24Hour) }
@@ -363,7 +391,7 @@ class NavBarService : AccessibilityService() {
                 if (quickActions.click(toggle.id)) panelState.close()
                 scope.launch {
                     delay(TOGGLE_SETTLE_MS)
-                    toggles = quickActions.read()
+                    toggles = quickActions.read(slots)
                 }
             },
             onNotificationClick = { item ->

@@ -325,7 +325,8 @@ private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> U
             fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
             color = Color.White,
-            maxLines = 1,
+            maxLines = 2,
+            lineHeight = 14.sp,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart),
         )
