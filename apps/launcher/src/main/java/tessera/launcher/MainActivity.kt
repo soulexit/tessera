@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -121,6 +122,11 @@ class MainActivity : ComponentActivity() {
             openNotificationListenerSettings()
         }
 
+        // The start screen is the bottom of everything: Back there does nothing. (Letting it finish
+        // would uncover whatever launcher the phone keeps underneath, such as Huawei's.) Registered
+        // before the content, so the screens' own back handlers still come first.
+        onBackPressedDispatcher.addCallback(this) {}
+
         setContent {
             TesseraTheme {
                 val colors = TesseraTheme.colors
@@ -174,6 +180,10 @@ class MainActivity : ComponentActivity() {
                     if (homes == 0) return@LaunchedEffect
                     editingTileId = null
                     if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+                }
+                // Back from the app list returns to the start screen.
+                BackHandler(enabled = pagerState.currentPage != 0 && editingTileId == null) {
+                    scope.launch { pagerState.animateScrollToPage(0) }
                 }
                 // The tile whose background dropdown is open (from its edit button), if any.
                 var colorTileId by remember { mutableStateOf<String?>(null) }
