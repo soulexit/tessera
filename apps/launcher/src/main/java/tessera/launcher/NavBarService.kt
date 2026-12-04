@@ -395,13 +395,11 @@ class NavBarService : AccessibilityService() {
     private fun refreshFromWindows() {
         checkLockAside()
         val screen = screenSize()
-        val system = runCatching { windows }.getOrDefault(emptyList())
+        val systemWindows = runCatching { windows }.getOrDefault(emptyList())
             .filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }
-            .map { Rect().also(it::getBoundsInScreen) }
+        val system = systemWindows.map { Rect().also(it::getBoundsInScreen) }
         updateLocked()
-        // Android's notification shade (and its lock screen) is a full-screen system window. (A side
-        // navigation bar in landscape is full height too, but narrow.)
-        val shadeOpen = system.any { it.top <= 0 && it.height() >= screen.height() * 8 / 10 && it.width() >= screen.width() * 8 / 10 }
+        val shadeOpen = systemWindows.any { isSystemShade(it, screen) }
         val shadeJustOpened = shadeOpen && !shadeWasOpen
         shadeWasOpen = shadeOpen
         if (shadeOpen) {
@@ -474,10 +472,22 @@ class NavBarService : AccessibilityService() {
 
     private fun systemShadeListed(): Boolean {
         val screen = screenSize()
-        return runCatching { windows }.getOrDefault(emptyList()).any {
-            val r = Rect().also(it::getBoundsInScreen)
-            it.type == AccessibilityWindowInfo.TYPE_SYSTEM && r.top <= 0 && r.height() >= screen.height() * 8 / 10 && r.width() >= screen.width() * 8 / 10
-        }
+        return runCatching { windows }.getOrDefault(emptyList()).any { isSystemShade(it, screen) }
+    }
+
+    /**
+     * Android's notification shade (and its lock screen): a full-screen, untitled System UI window.
+     * (A side navigation bar in landscape is full height too, but narrow.) The power menu is
+     * full-screen as well, but it has a title (One UI) or belongs to Android itself (EMUI); it
+     * must never be swapped for the action center, or the phone can't be turned off.
+     */
+    private fun isSystemShade(window: AccessibilityWindowInfo, screen: Rect): Boolean {
+        if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) return false
+        val r = Rect().also(window::getBoundsInScreen)
+        if (r.top > 0 || r.height() < screen.height() * 8 / 10 || r.width() < screen.width() * 8 / 10) return false
+        if (!window.title.isNullOrEmpty()) return false
+        val owner = runCatching { window.root?.packageName?.toString() }.getOrNull()
+        return owner == null || owner == SYSTEM_UI
     }
 
     private fun showLockScreen(keepLockedWindow: Boolean = false) {
@@ -1013,3 +1023,5 @@ private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
         registry.currentState = Lifecycle.State.DESTROYED
     }
 }
+
+private const val SYSTEM_UI = "com.android.systemui"
