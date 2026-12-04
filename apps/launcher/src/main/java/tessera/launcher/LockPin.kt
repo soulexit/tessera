@@ -37,6 +37,8 @@ object LockPin {
         prefs(context).edit()
             .putString(KEY_SALT, encode(salt))
             .putString(KEY_HASH, encode(hash(pin, salt)))
+            // Kept only so "unlock without pressing ok" knows when the PIN is complete.
+            .putInt(KEY_LENGTH, pin.length)
             .putInt(KEY_FAILURES, 0)
             .putLong(KEY_PAUSED_UNTIL, 0)
             .commit()
@@ -45,6 +47,9 @@ object LockPin {
     fun clear(context: Context) {
         prefs(context).edit().clear().commit()
     }
+
+    /** The PIN's length, for unlocking without ok; null if unknown. */
+    fun length(context: Context): Int? = prefs(context).getInt(KEY_LENGTH, 0).takeIf { it > 0 }
 
     /** When entry is paused after wrong tries, until when (wall clock); else null. */
     fun pausedUntil(context: Context): Long? =
@@ -84,6 +89,7 @@ object LockPin {
 
     private const val KEY_SALT = "salt"
     private const val KEY_HASH = "hash"
+    private const val KEY_LENGTH = "length"
     private const val KEY_FAILURES = "failures"
     private const val KEY_PAUSED_UNTIL = "paused_until"
 }

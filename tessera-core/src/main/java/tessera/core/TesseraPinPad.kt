@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.sp
  * Windows Phone's PIN entry: a lowercase [title], a box showing a dot per digit, and a keypad of flat
  * square keys. [onSubmit] gets the digits when ok is pressed with at least [minLength] of them (the
  * entry then clears). [message] shows under the box, e.g. "wrong PIN". While [enabled] is false
- * (checking, or paused after wrong tries) the keys don't respond.
+ * (checking, or paused after wrong tries) the keys don't respond. With [autoSubmitLength], the digits
+ * are submitted by themselves once that many have been typed, without ok.
  */
 @Composable
 fun TesseraPinPad(
@@ -42,6 +43,7 @@ fun TesseraPinPad(
     enabled: Boolean = true,
     minLength: Int = 4,
     maxLength: Int = 16,
+    autoSubmitLength: Int? = null,
 ) {
     val colors = TesseraTheme.colors
     var digits by remember { mutableStateOf("") }
@@ -93,7 +95,13 @@ fun TesseraPinPad(
                                     onSubmit(digits)
                                     digits = ""
                                 }
-                                else -> if (digits.length < maxLength) digits += key
+                                else -> if (digits.length < maxLength) {
+                                    digits += key
+                                    if (digits.length == autoSubmitLength) {
+                                        onSubmit(digits)
+                                        digits = ""
+                                    }
+                                }
                             }
                         }
                     }

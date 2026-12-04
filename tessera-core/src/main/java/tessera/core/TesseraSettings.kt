@@ -41,6 +41,8 @@ data class TesseraSharedSettings(
     /** Changes whenever a new start or lock photo is chosen, so apps know to load it again. */
     val startPhotoVersion: Long = 0,
     val lockPhotoVersion: Long = 0,
+    /** Unlock as soon as the PIN's last digit is typed, without pressing ok. */
+    val pinAutoUnlock: Boolean = false,
 ) {
     /** The quick actions to show, one per slot. */
     val quickActionSlots: List<String> get() = TesseraQuickActions.slots(quickActions, quickActionRows)
@@ -74,6 +76,7 @@ object TesseraSettings {
     const val KEY_LOCK_BACKGROUND = "lock_background"
     const val KEY_START_PHOTO_VERSION = "start_photo_version"
     const val KEY_LOCK_PHOTO_VERSION = "lock_photo_version"
+    const val KEY_PIN_AUTO_UNLOCK = "pin_auto_unlock"
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -107,6 +110,7 @@ object TesseraSettings {
                 ?.let { name -> LockBackground.entries.firstOrNull { it.name == name } } ?: Defaults.lockBackground,
             startPhotoVersion = values[KEY_START_PHOTO_VERSION]?.toLongOrNull() ?: 0,
             lockPhotoVersion = values[KEY_LOCK_PHOTO_VERSION]?.toLongOrNull() ?: 0,
+            pinAutoUnlock = values[KEY_PIN_AUTO_UNLOCK]?.toBooleanStrictOrNull() ?: Defaults.pinAutoUnlock,
         )
     }
 

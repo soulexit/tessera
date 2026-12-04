@@ -387,6 +387,9 @@ class NavBarService : AccessibilityService() {
                     enabled = !checking && pausedUntil == null,
                     minLength = LockPin.MIN_LENGTH,
                     maxLength = LockPin.MAX_LENGTH,
+                    // Checked once the entry is as long as the PIN, and a wrong one counts as a try, so
+                    // skipping ok can't be used to guess without the pause after wrong tries.
+                    autoSubmitLength = if (TesseraTheme.settings.pinAutoUnlock) LockPin.length(this@NavBarService) else null,
                     // Clear of the bottom edge, where the navigation bar sits once unlocked.
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .padding(bottom = with(LocalDensity.current) { navBarHeight().toDp() } + 24.dp),

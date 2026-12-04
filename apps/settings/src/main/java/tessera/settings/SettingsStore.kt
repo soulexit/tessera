@@ -36,6 +36,8 @@ class SettingsStore(private val context: Context) {
 
     fun setLockScreen(on: Boolean) = put(TesseraSettings.KEY_LOCK_SCREEN, on.toString())
 
+    fun setPinAutoUnlock(on: Boolean) = put(TesseraSettings.KEY_PIN_AUTO_UNLOCK, on.toString())
+
     fun setQuickActions(ids: List<String>) = put(TesseraSettings.KEY_QUICK_ACTIONS, ids.joinToString(","))
 
     fun setQuickActionRows(rows: Int) = put(TesseraSettings.KEY_QUICK_ACTION_ROWS, rows.toString())

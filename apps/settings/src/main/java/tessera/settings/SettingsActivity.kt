@@ -381,6 +381,7 @@ private fun LockScreenPage() {
         ActionLink("choose photo") { chooseLock(Unit) }
 
         SectionLabel("PIN")
+        SwitchRow("unlock without pressing ok", settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }
         ActionLink("set, change or remove PIN") {
             runCatching {
                 context.startActivity(Intent().setClassName("tessera.launcher", "tessera.launcher.PinSetupActivity"))
