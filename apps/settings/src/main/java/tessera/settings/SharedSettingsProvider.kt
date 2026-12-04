@@ -10,7 +10,8 @@ import tessera.core.TesseraBackgrounds
 import tessera.core.TesseraSettings
 import java.io.FileNotFoundException
 
-// Publishes the shared settings as key/value rows. Read-only: other apps can't change them.
+// Publishes the shared settings as key/value rows. Readable by any app; Tessera's own apps (the
+// manifest's write permission) may change the few in TesseraSettings.WRITABLE_KEYS.
 class SharedSettingsProvider : ContentProvider() {
     override fun onCreate() = true
 
@@ -45,8 +46,11 @@ class SharedSettingsProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? =
         throw UnsupportedOperationException("Shared settings are read-only")
 
-    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int =
-        throw UnsupportedOperationException("Shared settings are read-only")
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int {
+        val key = values?.getAsString(TesseraSettings.COLUMN_KEY) ?: return 0
+        val value = values.getAsString(TesseraSettings.COLUMN_VALUE) ?: return 0
+        return if (SettingsStore(checkNotNull(context)).setFromApp(key, value)) 1 else 0
+    }
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
         throw UnsupportedOperationException("Shared settings are read-only")

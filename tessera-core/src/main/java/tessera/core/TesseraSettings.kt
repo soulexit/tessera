@@ -48,6 +48,8 @@ data class TesseraSharedSettings(
     /** Darken the start or lock photo, so tiles and text stand out more. */
     val darkenStartPhoto: Boolean = false,
     val darkenLockPhoto: Boolean = false,
+    /** Give contacts without a photo the picture from their WhatsApp messages. Null: not asked yet. */
+    val whatsAppPhotos: Boolean? = null,
 ) {
     /** The quick actions to show, one per slot. */
     val quickActionSlots: List<String> get() = TesseraQuickActions.slots(quickActions, quickActionRows)
@@ -85,6 +87,13 @@ object TesseraSettings {
     const val KEY_PIN_AUTO_UNLOCK = "pin_auto_unlock"
     const val KEY_DARKEN_START_PHOTO = "darken_start_photo"
     const val KEY_DARKEN_LOCK_PHOTO = "darken_lock_photo"
+    const val KEY_WHATSAPP_PHOTOS = "whatsapp_photos"
+
+    /** Lets Tessera's own apps change the settings in [WRITABLE_KEYS]. Declared by the Tessera Settings app. */
+    const val CHANGE_PERMISSION = "tessera.permission.CHANGE_SETTINGS"
+
+    /** The settings other Tessera apps may change (the rest only Tessera Settings changes). */
+    val WRITABLE_KEYS = setOf(KEY_WHATSAPP_PHOTOS)
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -122,8 +131,21 @@ object TesseraSettings {
             pinAutoUnlock = values[KEY_PIN_AUTO_UNLOCK]?.toBooleanStrictOrNull() ?: Defaults.pinAutoUnlock,
             darkenStartPhoto = values[KEY_DARKEN_START_PHOTO]?.toBooleanStrictOrNull() ?: Defaults.darkenStartPhoto,
             darkenLockPhoto = values[KEY_DARKEN_LOCK_PHOTO]?.toBooleanStrictOrNull() ?: Defaults.darkenLockPhoto,
+            whatsAppPhotos = values[KEY_WHATSAPP_PHOTOS]?.toBooleanStrictOrNull(),
         )
     }
+
+    /**
+     * Changes one of the [WRITABLE_KEYS] from another Tessera app (needs [CHANGE_PERMISSION]).
+     * False if Tessera Settings isn't installed or refused it.
+     */
+    fun write(context: Context, key: String, value: String): Boolean = runCatching {
+        val values = android.content.ContentValues().apply {
+            put(COLUMN_KEY, key)
+            put(COLUMN_VALUE, value)
+        }
+        context.contentResolver.update(CONTENT_URI, values, null, null) > 0
+    }.getOrDefault(false)
 
     /** Calls [onChange] on the main thread whenever the shared settings change; returns an unregister function. */
     fun observe(context: Context, onChange: () -> Unit): () -> Unit {

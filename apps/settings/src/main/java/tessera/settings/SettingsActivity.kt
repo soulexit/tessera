@@ -81,7 +81,7 @@ private enum class Category(val title: String, val summary: String) {
     StartTheme("start+theme", "background, accent color"),
     DateTime("date+time", "clock format"),
     LockScreen("lock screen", "Tessera's lock screen on every wake"),
-    NotificationsActions("notifications+actions", "quick actions in the action center"),
+    NotificationsActions("notifications+actions", "quick actions, contact photos from whatsapp"),
     SystemBars("system bars", "status bar, action center, navigation bar"),
 }
 
@@ -326,6 +326,12 @@ private fun NotificationsActionsPage() {
         TesseraQuickActions.rowChoices.forEach { rows ->
             Option("$rows rows", settings.quickActionRows == rows, null) { store.setQuickActionRows(rows) }
         }
+
+        SwitchRow("contact photos from whatsapp", settings.whatsAppPhotos == true) { store.setWhatsAppPhotos(it) }
+        Footnote(
+            "Contacts without a photo get the profile picture WhatsApp shows in their message notifications. " +
+                "Photos you chose are never replaced, and the pictures stay on this phone (not in your Google account).",
+        )
         Spacer(Modifier.height(24.dp))
     }
 }

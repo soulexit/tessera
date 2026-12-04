@@ -42,6 +42,15 @@ class SettingsStore(private val context: Context) {
 
     fun setDarkenLockPhoto(on: Boolean) = put(TesseraSettings.KEY_DARKEN_LOCK_PHOTO, on.toString())
 
+    fun setWhatsAppPhotos(on: Boolean) = put(TesseraSettings.KEY_WHATSAPP_PHOTOS, on.toString())
+
+    /** A change from another Tessera app, through the provider; only [TesseraSettings.WRITABLE_KEYS]. */
+    fun setFromApp(key: String, value: String): Boolean {
+        if (key !in TesseraSettings.WRITABLE_KEYS) return false
+        put(key, value)
+        return true
+    }
+
     fun setPinAutoUnlock(on: Boolean) = put(TesseraSettings.KEY_PIN_AUTO_UNLOCK, on.toString())
 
     fun setQuickActions(ids: List<String>) = put(TesseraSettings.KEY_QUICK_ACTIONS, ids.joinToString(","))

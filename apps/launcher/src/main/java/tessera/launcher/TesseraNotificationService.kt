@@ -2,6 +2,7 @@ package tessera.launcher
 
 import android.app.ActivityOptions
 import android.app.Notification
+import android.content.ComponentName
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
@@ -152,9 +153,34 @@ object NotificationStore {
 
 class TesseraNotificationService : NotificationListenerService() {
 
+    companion object {
+        /**
+         * Asks Android to connect the listener again when access is on but it isn't connected.
+         * Some phones (Huawei's EMUI) don't reconnect it after the launcher is updated, which
+         * would leave the action center empty until a restart.
+         */
+        fun rebindIfNeeded(context: Context) {
+            if (NotificationStore.connected.value) return
+            val component = ComponentName(context, TesseraNotificationService::class.java)
+            val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+                ?.contains(component.flattenToString()) == true
+            if (!enabled) return
+            runCatching { requestRebind(component) }
+            // EMUI ignores the rebind request; switching the listener off and on again makes
+            // Android bind it afresh. Only Tessera's own component is touched.
+            val pm = context.packageManager
+            runCatching {
+                pm.setComponentEnabledSetting(component, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(component, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            }
+        }
+    }
+
     override fun onListenerConnected() {
         NotificationStore.service = this
         NotificationStore.update(activeNotifications)
+        // Messages that arrived while the listener was away still bring their pictures.
+        activeNotifications?.forEach { WhatsAppPhotos.onPosted(this, it) }
     }
 
     override fun onListenerDisconnected() {
@@ -163,6 +189,7 @@ class TesseraNotificationService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         NotificationStore.update(activeNotifications)
+        sbn?.let { WhatsAppPhotos.onPosted(this, it) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

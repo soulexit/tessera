@@ -89,6 +89,9 @@ import tessera.core.TesseraAccents
 import tessera.core.TesseraIcons
 import tessera.core.TesseraSystemBars
 import tessera.core.TesseraTheme
+import tessera.core.TesseraSettings
+import tessera.controls.TesseraMessageBox
+import tessera.contacts.Contacts
 import tessera.core.NotificationItem
 import tessera.tiles.TileData
 import tessera.tiles.TileGrid
@@ -112,6 +115,20 @@ class MainActivity : ComponentActivity() {
 
     private fun openNotificationListenerSettings() {
         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    // Contacts access, asked for when the user agrees to WhatsApp photos (see WhatsAppPhotos).
+    private val contactsPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+
+    private fun askForContacts() {
+        val missing = arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
+            .filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) contactsPermission.launch(missing.toTypedArray())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        TesseraNotificationService.rebindIfNeeded(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -563,6 +580,35 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
+
+                    // Asked once, on the start screen: WhatsApp's pictures for contacts without a photo.
+                    val whatsAppPhotos = TesseraTheme.settings.whatsAppPhotos
+                    var photosAsked by remember { mutableStateOf(false) }
+                    val askPhotos = remember(whatsAppPhotos) {
+                        whatsAppPhotos == null && isNotificationListenerEnabled() && Contacts.hasWhatsAppInstalled(context)
+                    }
+                    if (askPhotos && !photosAsked && !locked && editingTileId == null) {
+                        TesseraMessageBox(
+                            title = "contact photos",
+                            message = "Use the profile pictures from WhatsApp messages for contacts that have no photo? " +
+                                "Photos you chose are never replaced, and the pictures stay on this phone. " +
+                                "You can change this in Tessera Settings > notifications+actions.",
+                            confirmLabel = "use them",
+                            cancelLabel = "no thanks",
+                            onConfirm = {
+                                photosAsked = true
+                                if (TesseraSettings.write(context, TesseraSettings.KEY_WHATSAPP_PHOTOS, "true")) {
+                                    askForContacts()
+                                } else {
+                                    Toast.makeText(context, "Tessera Settings is needed for this", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onCancel = {
+                                photosAsked = true
+                                TesseraSettings.write(context, TesseraSettings.KEY_WHATSAPP_PHOTOS, "false")
+                            },
+                        )
                     }
 
                     if (locked && !shellRunning) {

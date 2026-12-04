@@ -147,6 +147,7 @@ class NavBarService : AccessibilityService() {
 
     override fun onServiceConnected() {
         _running.value = true
+        TesseraNotificationService.rebindIfNeeded(this)
         monitor.start()
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)

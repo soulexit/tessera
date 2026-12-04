@@ -9,6 +9,10 @@
         android:name="tessera.permission.MANAGE_LOCK"
         android:protectionLevel="signature" />
     <uses-permission android:name="tessera.permission.MANAGE_LOCK" />
+    <!-- Lets Tessera's own apps change a few shared settings (e.g. the launcher's WhatsApp photos question). -->
+    <permission
+        android:name="tessera.permission.CHANGE_SETTINGS"
+        android:protectionLevel="signature" />
 
     <application
         android:icon="@mipmap/ic_launcher"
@@ -27,11 +31,13 @@
             </intent-filter>
         </activity>
 
-        <!-- Settings are read-only for everyone (they only hold the look); photos only for Tessera's apps. Only this app writes. -->
+        <!-- Settings are readable by everyone (they only hold the look); photos only for Tessera's apps.
+             Only Tessera's apps may change settings, and only the few the provider allows. -->
         <provider
             android:name=".SharedSettingsProvider"
             android:authorities="tessera.settings"
-            android:exported="true">
+            android:exported="true"
+            android:writePermission="tessera.permission.CHANGE_SETTINGS">
             <path-permission
                 android:pathPrefix="/background"
                 android:readPermission="tessera.permission.READ_BACKGROUNDS" />

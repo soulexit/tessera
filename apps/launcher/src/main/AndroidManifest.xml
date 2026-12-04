@@ -30,6 +30,10 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Gives contacts without a photo the picture from their WhatsApp message notifications. -->
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- Saves the answer to the WhatsApp photos question in Tessera's shared settings. -->
+    <uses-permission android:name="tessera.permission.CHANGE_SETTINGS" />
     <!-- Missed calls on the Phone tile. -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- The navigation bar's key-press vibration. -->

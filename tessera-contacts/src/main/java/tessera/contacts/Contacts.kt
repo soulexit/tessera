@@ -196,6 +196,82 @@ object Contacts {
     fun hasWhatsAppInstalled(context: Context): Boolean =
         runCatching { context.packageManager.getPackageInfo(WHATSAPP, 0); true }.getOrDefault(false)
 
+    /** The contact behind a WhatsApp ID ("905551112233@s.whatsapp.net"), by WhatsApp's own entry or the number. */
+    fun forWhatsAppId(context: Context, jid: String): Long? {
+        if (!canRead(context)) return null
+        val byEntry = runCatching {
+            context.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.CONTACT_ID),
+                "${ContactsContract.Data.MIMETYPE} = ? AND ${ContactsContract.Data.DATA1} = ?",
+                arrayOf(WHATSAPP_PROFILE, jid),
+                null,
+            )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        }.getOrNull()
+        if (byEntry != null) return byEntry
+        val digits = jid.substringBefore('@').filter { it.isDigit() }
+        return if (digits.length >= 7) lookup(context, "+$digits")?.id else null
+    }
+
+    /** The contact a contacts link points to (content://com.android.contacts/…), if it still exists. */
+    fun forUri(context: Context, uri: Uri): Long? = runCatching {
+        val resolved = ContactsContract.Contacts.lookupContact(context.contentResolver, uri) ?: uri
+        context.contentResolver.query(resolved, arrayOf(ContactsContract.Contacts._ID), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    }.getOrNull()
+
+    /** The only contact with exactly this name, or null when there's none or several. */
+    fun forExactName(context: Context, name: String): Long? {
+        if (name.isBlank() || !canRead(context)) return null
+        return runCatching {
+            context.contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts._ID),
+                "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} = ?",
+                arrayOf(name),
+                null,
+            )?.use { c -> if (c.count == 1 && c.moveToFirst()) c.getLong(0) else null }
+        }.getOrNull()
+    }
+
+    fun hasPhoto(context: Context, contactId: Long): Boolean = runCatching {
+        context.contentResolver.query(contactUri(contactId), arrayOf(ContactsContract.Contacts.PHOTO_ID), null, null, null)
+            ?.use { c -> c.moveToFirst() && !c.isNull(0) && c.getLong(0) > 0 } ?: true
+    }.getOrDefault(true)
+
+    /**
+     * Gives a contact without a photo this one (a JPEG). Never replaces a photo. It's stored on the
+     * phone's own entry for the person, or WhatsApp's, never on a Google-synced one, so other
+     * people's pictures don't end up in the user's online account. Needs WRITE_CONTACTS.
+     */
+    fun setPhotoIfMissing(context: Context, contactId: Long, jpeg: ByteArray): Boolean {
+        if (!canWrite(context) || hasPhoto(context, contactId)) return false
+        val rawContacts = mutableListOf<Pair<Long, String?>>()
+        runCatching {
+            context.contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE),
+                "${ContactsContract.RawContacts.CONTACT_ID} = ? AND ${ContactsContract.RawContacts.DELETED} = 0",
+                arrayOf(contactId.toString()),
+                null,
+            )?.use { c -> while (c.moveToNext()) rawContacts += c.getLong(0) to c.getString(1) }
+        }
+        fun online(type: String?) = type != null && (type.contains("google") || type.contains("exchange") || type.contains("cloud") || type.contains("sync"))
+        // SIM entries can't hold a photo.
+        fun sim(type: String?) = type != null && type.contains("sim")
+        val target = rawContacts.firstOrNull { !online(it.second) && !sim(it.second) && it.second != WHATSAPP }
+            ?: rawContacts.firstOrNull { it.second == WHATSAPP }
+            ?: return false
+        return runCatching {
+            val values = ContentValues().apply {
+                put(ContactsContract.Data.RAW_CONTACT_ID, target.first)
+                put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Photo.CONTENT_ITEM_TYPE)
+                put(ContactsContract.CommonDataKinds.Photo.PHOTO, jpeg)
+            }
+            context.contentResolver.insert(ContactsContract.Data.CONTENT_URI, values) != null
+        }.getOrDefault(false)
+    }
+
     fun contactUri(contactId: Long): Uri =
         ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
 
