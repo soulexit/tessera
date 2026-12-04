@@ -78,6 +78,16 @@ class RulesTest {
         assertEquals(setOf(Rules.TITLE_CASE), findings.map { it.rule }.toSet())
     }
 
+    @Test fun acronymsStayInCapitals() {
+        assertEquals(emptyList<String>(), rules("""
+            TesseraPage(appTitle = "SETTINGS", title = "change PIN") {}
+            TesseraPivot(appTitle = "SETTINGS", titles = listOf("NFC", "VPN"))
+        """))
+        assertEquals(listOf(Rules.TITLE_CASE), rules("""
+            TesseraPage(appTitle = "SETTINGS", title = "Change PIN") {}
+        """))
+    }
+
     @Test fun positions() {
         val finding = Rules.check("Test.kt", "val x = 1\n    val c = Color.White\n").single()
         assertEquals(2, finding.line)

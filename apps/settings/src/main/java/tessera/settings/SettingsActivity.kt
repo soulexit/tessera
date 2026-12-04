@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import tessera.controls.TesseraListPickerPage
+import tessera.controls.TesseraMessageBox
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraToggleSwitch
@@ -145,6 +146,9 @@ private fun CategoryList(onOpen: (Category) -> Unit) {
 @Composable
 private fun StartThemePage() {
     val store = rememberStore()
+    val scope = rememberCoroutineScope()
+    // After a start photo is chosen: offer it for the lock screen too.
+    var askLockToo by remember { mutableStateOf(false) }
     // Our own provider feeds this, so the page recolours the moment something is picked.
     val settings = TesseraTheme.settings
     val selected = TesseraAccents.all.firstOrNull { it.color.toArgb() == settings.accent.toArgb() }
@@ -157,7 +161,10 @@ private fun StartThemePage() {
             if (isSystemInDarkTheme()) "dark right now" else "light right now",
         ) { store.setThemeMode(ThemeMode.FollowPhone) }
 
-        val chooseStart = rememberPhotoChooser<StartBackground>(TesseraBackgrounds.START) { store.setStartBackground(it) }
+        val chooseStart = rememberPhotoChooser<StartBackground>(TesseraBackgrounds.START) {
+            store.setStartBackground(it)
+            askLockToo = true
+        }
         SectionLabel("start background")
         Option("theme color", settings.startBackground == StartBackground.Theme, null) {
             store.setStartBackground(StartBackground.Theme)
@@ -201,6 +208,19 @@ private fun StartThemePage() {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+    if (askLockToo) {
+        TesseraMessageBox(
+            title = "lock screen too?",
+            message = "Use this photo for the lock screen as well?",
+            confirmLabel = "yes",
+            cancelLabel = "no",
+            onConfirm = {
+                askLockToo = false
+                scope.launch { withContext(Dispatchers.IO) { store.useStartPhotoForLock() } }
+            },
+            onCancel = { askLockToo = false },
+        )
     }
 }
 
@@ -360,17 +380,24 @@ private fun LockScreenPage() {
         }
         ActionLink("choose photo") { chooseLock(Unit) }
 
+        SectionLabel("PIN")
+        ActionLink("set, change or remove PIN") {
+            runCatching {
+                context.startActivity(Intent().setClassName("tessera.launcher", "tessera.launcher.PinSetupActivity"))
+            }.onFailure { Toast.makeText(context, "Needs Tessera's launcher", Toast.LENGTH_SHORT).show() }
+        }
+
         if (!barsOn) {
             Footnote("Needs Tessera's system bars: turn them on under system bars first.")
         }
         Footnote(
             if (androidSecure) {
-                "Android's lock still guards the phone: swipe Tessera's lock screen up, then unlock Android's " +
-                    "with your PIN, pattern or fingerprint."
+                "Android's own lock is on too, so after Tessera's you'll also unlock Android's. For one lock, " +
+                    "set Android's screen lock to none and use a Tessera PIN."
             } else {
-                "Android's own lock is set to none or swipe. Tessera's lock screen is then only a screen: it " +
-                    "doesn't stop anyone using the phone. To protect it, set a PIN in Android's security settings; " +
-                    "Tessera's lock screen comes first and Android's PIN after it."
+                "With a PIN, swiping the lock screen up asks for it. Calls and alarms still come through; the lock " +
+                    "returns when they end. A Tessera PIN keeps out someone who picks up the phone, but it isn't " +
+                    "Android's lock: it doesn't take part in Android's storage encryption, and safe mode skips it."
             },
         )
     }

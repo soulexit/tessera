@@ -156,6 +156,7 @@ To check that code follows the Tessera style (theme colours, square corners, Sel
 - [x] Action center: choose which quick actions fill its slots and in what order; 3 or 4 rows when expanded
 - [x] Backgrounds as on Windows Phone: start (theme colour, photo through tiles, full-screen photo) and lock screen (none, photo, Bing image of the day)
 - [x] Fingerprint: unlocking Android's own lock (fingerprint or PIN) also clears Tessera's lock screen
+- [x] Tessera PIN for the lock screen (Windows Phone keypad), stepping aside only for calls and alarms
 - [x] Pivots, scroll wheels, date and time pickers, list pickers and the message box in the framework
 - [ ] Our own text and icon basics, so Material styles never leak in
 - [x] Icons with a clear license: all icons are now Fluent UI System Icons (MIT)

@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraNavBar
+import tessera.core.TesseraPinPad
 import tessera.core.StatusBarState
 import tessera.core.TesseraStatusBar
 import tessera.testing.TesseraRender
@@ -219,6 +220,15 @@ class ControlRenders {
                 notifications = listOf(NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar)),
                 onToggleClick = {},
             )
+        }
+    }
+
+    @Test
+    fun pinPad() {
+        tessera.render("pin-pad") {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
+                TesseraPinPad(title = "enter PIN", message = "wrong PIN", onSubmit = {}, modifier = Modifier.padding(bottom = 24.dp))
+            }
         }
     }
 

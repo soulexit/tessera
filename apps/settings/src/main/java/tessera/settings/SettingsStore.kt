@@ -60,6 +60,16 @@ class SettingsStore(private val context: Context) {
         return true
     }
 
+    /** Uses the chosen start photo on the lock screen too. Slow: call off the main thread. */
+    fun useStartPhotoForLock(): Boolean {
+        val start = backgroundFile(context, TesseraBackgrounds.START)
+        if (!start.exists()) return false
+        start.copyTo(backgroundFile(context, TesseraBackgrounds.LOCK), overwrite = true)
+        put(TesseraSettings.KEY_LOCK_PHOTO_VERSION, System.currentTimeMillis().toString())
+        setLockBackground(LockBackground.Photo)
+        return true
+    }
+
     // Decodes at most twice the needed size, then scales to fit [longest] on the long side, keeping orientation.
     private fun decodeScaled(photo: Uri, longest: Int): Bitmap? = runCatching {
         val resolver = context.contentResolver

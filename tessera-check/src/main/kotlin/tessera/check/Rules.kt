@@ -130,14 +130,14 @@ object Rules {
                 // Only screen titles; a `title` elsewhere (a notification's sender, say) can be anything.
                 if (!titledCall.matches(enclosingCall(code, start + it.range.first).orEmpty())) return@forEach
                 val title = it.groupValues[1]
-                if (title != title.lowercase(Locale.ROOT)) report(start + it.range.first, TITLE_CASE,
-                    "Page and message titles are lowercase: \"$title\".", "write \"${title.lowercase(Locale.ROOT)}\".")
+                if (title != lowercaseTitle(title)) report(start + it.range.first, TITLE_CASE,
+                    "Page and message titles are lowercase: \"$title\".", "write \"${lowercaseTitle(title)}\".")
             }
             if ("titles" in line) titlesArg.findAll(lines[i]).forEach { list ->
                 stringLiteral.findAll(list.groupValues[1]).forEach {
                     val title = it.groupValues[1]
-                    if (title != title.lowercase(Locale.ROOT)) report(start + list.range.first, TITLE_CASE,
-                        "Pivot titles are lowercase: \"$title\".", "write \"${title.lowercase(Locale.ROOT)}\".")
+                    if (title != lowercaseTitle(title)) report(start + list.range.first, TITLE_CASE,
+                        "Pivot titles are lowercase: \"$title\".", "write \"${lowercaseTitle(title)}\".")
                 }
             }
         }
@@ -155,6 +155,12 @@ object Rules {
 
         return findings.sortedWith(compareBy({ it.line }, { it.column }))
     }
+
+    // Lowercase, but acronyms (whole words in capitals, like PIN, NFC or VPN) stay as they are, as in Windows Phone.
+    private fun lowercaseTitle(title: String): String =
+        Regex("""\p{L}+""").replace(title) { word ->
+            if (word.value.length >= 2 && word.value.all { it.isUpperCase() }) word.value else word.value.lowercase(Locale.ROOT)
+        }
 
     private fun ruleList(text: String) = text.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
 

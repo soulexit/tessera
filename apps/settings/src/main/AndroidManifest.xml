@@ -5,6 +5,10 @@
     <permission
         android:name="tessera.permission.READ_BACKGROUNDS"
         android:protectionLevel="signature" />
+    <permission
+        android:name="tessera.permission.MANAGE_LOCK"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="tessera.permission.MANAGE_LOCK" />
 
     <application
         android:allowBackup="false"

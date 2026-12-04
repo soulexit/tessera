@@ -7,6 +7,10 @@
         android:name="tessera.permission.READ_BACKGROUNDS"
         android:protectionLevel="signature" />
     <uses-permission android:name="tessera.permission.READ_BACKGROUNDS" />
+    <!-- Only Tessera's own apps (same key) may open the lock screen PIN settings. -->
+    <permission
+        android:name="tessera.permission.MANAGE_LOCK"
+        android:protectionLevel="signature" />
     <!-- Only for the lock screen's Bing image of the day, when chosen. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -53,6 +57,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".PinSetupActivity"
+            android:exported="true"
+            android:permission="tessera.permission.MANAGE_LOCK" />
         <service
             android:name=".TesseraNotificationService"
             android:exported="true"

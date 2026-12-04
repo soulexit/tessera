@@ -53,6 +53,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import tessera.core.LockBackground
 import tessera.core.LockScreen
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import tessera.core.TesseraPinPad
 import tessera.core.TesseraBackgrounds
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
@@ -119,7 +129,7 @@ class NavBarService : AccessibilityService() {
                     // Android's own secure lock was unlocked behind ours (a fingerprint, or a PIN):
                     // the user is through, so ours steps aside too. With no secure lock, Android
                     // reports this as soon as the screen turns on, so then ours stays.
-                    if (keyguard?.isDeviceSecure == true) hideLockScreen()
+                    if (keyguard?.isDeviceSecure == true && !LockPin.isSet(context)) hideLockScreen()
                 }
                 Intent.ACTION_SCREEN_OFF -> if (TesseraSettings.read(context).lockScreen) showLockScreen()
             }
@@ -136,6 +146,7 @@ class NavBarService : AccessibilityService() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         updateLocked()
+        audio?.registerAudioPlaybackCallback(playbackCallback, android.os.Handler(mainLooper))
         // The action center has its own window, there only while it's pulled down.
         scope.launch {
             snapshotFlow { panelState.isVisible }.collect { visible -> if (visible) showPanel() else removePanel() }
@@ -158,7 +169,7 @@ class NavBarService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (lockScreen != null && somethingNeedsTheScreen()) hideLockScreen()
+        checkLockAside()
         val screen = screenSize()
         val system = runCatching { windows }.getOrDefault(emptyList())
             .filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }
@@ -176,6 +187,9 @@ class NavBarService : AccessibilityService() {
             // Only when it first appears: if Android keeps it open anyway, don't keep reopening ours.
             if (shadeJustOpened && !locked && !justUnlocked) {
                 panelState.open()
+                closeSystemShade()
+            } else if (shadeJustOpened && lockScreen != null) {
+                // Under Tessera's lock, Android's shade must not stay open behind it either.
                 closeSystemShade()
             }
             // The shade hides Android's bars from the list; ours keep their place meanwhile.
@@ -196,6 +210,7 @@ class NavBarService : AccessibilityService() {
         statusBar?.remove()
         navBar?.remove()
         runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { audio?.unregisterAudioPlaybackCallback(playbackCallback) }
         monitor.stop()
         scope.cancel()
         _running.value = false
@@ -232,11 +247,12 @@ class NavBarService : AccessibilityService() {
         }
     }
 
-    private fun showLockScreen() {
+    private fun showLockScreen(keepLockedWindow: Boolean = false) {
         if (lockScreen != null) return
         panelState.close()
-        lockedAppWindow = activeAppWindow()
+        if (!keepLockedWindow) lockedAppWindow = activeAppWindow()
         lockScreen = Overlay(screenSize().height(), Gravity.TOP) { LockScreenContent() }
+        navBar?.remove(); navBar = null
         // Windows Phone kept its status bar over the lock screen; put ours back on top.
         if (statusBar != null) {
             statusBar?.remove()
@@ -249,20 +265,65 @@ class NavBarService : AccessibilityService() {
         lockScreen?.remove()
         lockScreen = null
         lockedAppWindow = null
+        lockSteppedAside = false
         LauncherLock.locked.value = false
         updateLocked()
+        updateBars()
     }
 
-    // A call, an alarm or anything else that opens over the lock (a different app window coming to
-    // the front) must not be hidden under Tessera's lock screen. It isn't a security lock, so it
-    // simply steps aside.
-    private fun somethingNeedsTheScreen(): Boolean {
-        val mode = audio?.mode
+    // Calls and alarms must never be hidden under Tessera's lock screen.
+    // Without a PIN it's only a screen, so it steps aside for anything that opens over it (a different
+    // app window coming to the front) and stays away. With a PIN it steps aside only while a call is
+    // on or an alarm rings, and comes back as soon as that's over, so nothing can be used to get past it.
+    private var lockSteppedAside = false
+
+    private fun checkLockAside() {
+        val pin = LockPin.isSet(this)
+        when {
+            lockScreen != null && callOrAlarm() -> {
+                if (pin) {
+                    lockScreen?.remove(); lockScreen = null
+                    lockSteppedAside = true
+                    updateLocked()
+                    updateBars()
+                } else {
+                    hideLockScreen()
+                }
+            }
+            lockScreen != null && !pin && otherAppInFront() -> hideLockScreen()
+            lockSteppedAside && !callOrAlarm() -> {
+                lockSteppedAside = false
+                showLockScreen(keepLockedWindow = true)
+            }
+        }
+    }
+
+    private fun relockIfPaused(): Boolean {
+        if (!lockSteppedAside) return false
+        lockSteppedAside = false
+        showLockScreen(keepLockedWindow = true)
+        return true
+    }
+
+    private fun callOrAlarm(): Boolean {
+        val audio = audio ?: return false
+        val mode = audio.mode
         if (mode == android.media.AudioManager.MODE_RINGTONE || mode == android.media.AudioManager.MODE_IN_CALL ||
             mode == android.media.AudioManager.MODE_IN_COMMUNICATION
         ) return true
+        return audio.activePlaybackConfigurations.any {
+            it.audioAttributes.usage == android.media.AudioAttributes.USAGE_ALARM
+        }
+    }
+
+    private fun otherAppInFront(): Boolean {
         val active = activeAppWindow() ?: return false
         return lockedAppWindow != null && active != lockedAppWindow
+    }
+
+    // Alarms start and stop without always changing windows; listen to playback too.
+    private val playbackCallback = object : android.media.AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) = checkLockAside()
     }
 
     private fun activeAppWindow(): Int? = runCatching { windows }.getOrDefault(emptyList())
@@ -284,17 +345,71 @@ class NavBarService : AccessibilityService() {
                 }?.asImageBitmap()
             }
         }
-        LockScreen(
-            background = background,
-            onUnlock = { hideLockScreen() },
-            missedCalls = counts.calls,
-            messages = counts.messages,
-            emails = counts.emails,
-        )
+        // With a PIN, swiping the lock screen up brings the keypad instead of unlocking.
+        var askingPin by remember { mutableStateOf(false) }
+        if (askingPin) {
+            PinEntry(background)
+        } else {
+            LockScreen(
+                background = background,
+                onUnlock = { if (LockPin.isSet(this)) askingPin = true else hideLockScreen() },
+                missedCalls = counts.calls,
+                messages = counts.messages,
+                emails = counts.emails,
+            )
+        }
+    }
+
+    @Composable
+    private fun PinEntry(background: ImageBitmap?) {
+        var message by remember { mutableStateOf<String?>(null) }
+        var checking by remember { mutableStateOf(false) }
+        var pausedUntil by remember { mutableStateOf(LockPin.pausedUntil(this)) }
+        // Count down a pause after too many wrong tries.
+        LaunchedEffect(pausedUntil) {
+            val until = pausedUntil ?: return@LaunchedEffect
+            while (System.currentTimeMillis() < until) {
+                message = "too many tries. try again in ${(until - System.currentTimeMillis() + 999) / 1000}s"
+                delay(1000)
+            }
+            pausedUntil = null
+            message = null
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) { // tessera-check: allow hard-coded-color
+            if (background != null) {
+                Image(background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))) // tessera-check: allow hard-coded-color
+            }
+            TesseraTheme(darkTheme = true) {
+                TesseraPinPad(
+                    title = "enter PIN",
+                    message = message,
+                    enabled = !checking && pausedUntil == null,
+                    minLength = LockPin.MIN_LENGTH,
+                    maxLength = LockPin.MAX_LENGTH,
+                    // Clear of the bottom edge, where the navigation bar sits once unlocked.
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = with(LocalDensity.current) { navBarHeight().toDp() } + 24.dp),
+                    onSubmit = { pin ->
+                        checking = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.Default) { LockPin.check(this@NavBarService, pin) }
+                            checking = false
+                            when (result) {
+                                LockPin.Result.Correct -> hideLockScreen()
+                                is LockPin.Result.Wrong -> message =
+                                    if (result.triesBeforePause == 1) "wrong PIN. 1 more try before a pause" else "wrong PIN"
+                                is LockPin.Result.Paused -> pausedUntil = result.untilMs
+                            }
+                        }
+                    },
+                )
+            }
+        }
     }
 
     private fun updateLocked() {
-        locked = keyguard?.isKeyguardLocked == true || lockScreen != null
+        locked = keyguard?.isKeyguardLocked == true || lockScreen != null || lockSteppedAside
         if (locked && panelState.isVisible) panelState.close()
     }
 
@@ -305,9 +420,11 @@ class NavBarService : AccessibilityService() {
             panelState.close()
             statusBar?.remove(); statusBar = null
         }
-        if (systemNavBarShown && navBar == null) {
+        // No navigation bar on the lock screen, as on Windows Phone (it would also cover the clock).
+        val navWanted = systemNavBarShown && lockScreen == null
+        if (navWanted && navBar == null) {
             navBar = Overlay(navBarHeight(), Gravity.BOTTOM) { NavBarContent(it) }
-        } else if (!systemNavBarShown && navBar != null) {
+        } else if (!navWanted && navBar != null) {
             navBar?.remove(); navBar = null
         }
         // The panel's window only exists while it's pulled, so tell the pull its full distance now.
@@ -362,8 +479,10 @@ class NavBarService : AccessibilityService() {
             onTouchDown = { if (vibrate) tap() },
             // Back closes the action center first, as on Windows Phone.
             onBack = { if (panelState.isVisible) panelState.close() else performGlobalAction(GLOBAL_ACTION_BACK) },
-            onStart = { panelState.close(); performGlobalAction(GLOBAL_ACTION_HOME) },
-            onRecents = { panelState.close(); performGlobalAction(GLOBAL_ACTION_RECENTS) },
+            // While a call or alarm has the PIN lock paused, start and recents lock again instead,
+            // so they can't be used to get past it.
+            onStart = { panelState.close(); if (!relockIfPaused()) performGlobalAction(GLOBAL_ACTION_HOME) },
+            onRecents = { panelState.close(); if (!relockIfPaused()) performGlobalAction(GLOBAL_ACTION_RECENTS) },
             height = with(LocalDensity.current) { heightPx.toDp() },
         )
     }
