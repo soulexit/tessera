@@ -22,7 +22,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,10 +33,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.text.format.DateFormat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -51,9 +57,20 @@ fun LockScreen(
     messages: Int = 0,
     emails: Int = 0,
 ) {
-    val now = remember { LocalDateTime.now() }
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH) }
+    // The clock moves on at each new minute; the date is in the phone's language and order.
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            now = LocalDateTime.now()
+        }
+    }
+    val use24Hour = TesseraTheme.settings.use24Hour(LocalContext.current)
+    val locale = Locale.getDefault()
+    val timeFormatter = remember(use24Hour) { DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm") }
+    val dateFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale)
+    }
 
     val offsetY = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -138,7 +155,7 @@ fun LockScreen(
 
             // Date — 125% of 20sp = 25sp
             Text(
-                text = now.format(dateFormatter),
+                text = now.format(dateFormatter).replaceFirstChar { it.titlecase(locale) },
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 28.sp,

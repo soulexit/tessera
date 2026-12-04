@@ -12,7 +12,7 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 | `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
-| `apps/*` | Reference apps: launcher, calendar, messaging, people, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center and navigation bar over Android's (no root) |
+| `apps/*` | Reference apps: launcher, calendar, messaging, people, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar and lock screen over Android's (no root) |
 
 ## Build
 

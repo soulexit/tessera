@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 // Kept by the app, not this screen, so Android recreating the screen doesn't lock again.
                 val locked by LauncherLock.locked.collectAsState()
+                // With the system bars on, their service shows the lock screen everywhere instead.
+                val shellRunning by NavBarService.running.collectAsState()
                 val notificationState by NotificationStore.notifications.collectAsState()
 
                 val scope = rememberCoroutineScope()
@@ -337,7 +339,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (locked) {
+                    if (locked && !shellRunning) {
                         LockScreen(
                             onUnlock = { LauncherLock.locked.value = false },
                             missedCalls = lockCounts.calls,
@@ -346,7 +348,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     // The lock screen is always dark, even over a light start screen.
-                    if (locked) TesseraSystemBars(dark = true)
+                    if (locked && !shellRunning) TesseraSystemBars(dark = true)
                 }
             }
         }

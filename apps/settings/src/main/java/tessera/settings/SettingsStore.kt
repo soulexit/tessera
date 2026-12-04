@@ -21,6 +21,8 @@ class SettingsStore(private val context: Context) {
 
     fun setNavBarVibration(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR_VIBRATION, on.toString())
 
+    fun setLockScreen(on: Boolean) = put(TesseraSettings.KEY_LOCK_SCREEN, on.toString())
+
     private fun put(key: String, value: String) {
         // commit (not apply) so the value is on disk before other apps re-read it.
         prefs.edit().putString(key, value).commit()

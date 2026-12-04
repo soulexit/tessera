@@ -30,6 +30,8 @@ data class TesseraSharedSettings(
     val themeMode: ThemeMode,
     /** Whether Tessera's navigation bar vibrates when a button is touched. */
     val navBarVibration: Boolean = true,
+    /** Whether Tessera's lock screen shows each time the screen wakes (needs the system bars). */
+    val lockScreen: Boolean = true,
 ) {
     fun use24Hour(context: Context): Boolean = when (clockFormat) {
         ClockFormat.FollowPhone -> DateFormat.is24HourFormat(context)
@@ -53,6 +55,7 @@ object TesseraSettings {
     const val KEY_CLOCK_FORMAT = "clock_format"
     const val KEY_THEME = "theme"
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
+    const val KEY_LOCK_SCREEN = "lock_screen"
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -76,6 +79,7 @@ object TesseraSettings {
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                 ?: Defaults.themeMode,
             navBarVibration = values[KEY_NAV_BAR_VIBRATION]?.toBooleanStrictOrNull() ?: Defaults.navBarVibration,
+            lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,
         )
     }
 

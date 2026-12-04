@@ -51,7 +51,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import tessera.core.LockScreen
 import tessera.core.NotificationPanel
+import tessera.core.TesseraSettings
 import tessera.core.NotificationPanelState
 import tessera.core.StatusBarState
 import tessera.core.TesseraNavBar
@@ -91,12 +93,22 @@ class NavBarService : AccessibilityService() {
     private var shadeWasOpen = false
     private var shadeCloser: kotlinx.coroutines.Job? = null
 
-    // The action center must not open over Android's lock screen: it would show notifications to anyone.
+    // The action center must not open over a lock screen (Android's or Tessera's): it would show
+    // notifications to anyone.
     private var locked by mutableStateOf(false)
     private var unlockedAt = 0L
+
+    // Tessera's lock screen: shown as the screen goes off, so it's already there when it wakes.
+    private var lockScreen: Overlay? = null
+    private var lockedAppWindow: Int? = null
+    private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_USER_PRESENT) unlockedAt = System.currentTimeMillis()
+            when (intent.action) {
+                Intent.ACTION_USER_PRESENT -> unlockedAt = System.currentTimeMillis()
+                Intent.ACTION_SCREEN_OFF -> if (TesseraSettings.read(context).lockScreen) showLockScreen()
+            }
             updateLocked()
         }
     }
@@ -119,15 +131,20 @@ class NavBarService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Sizes change with rotation; build the bars again.
+        // Sizes change with rotation; build the bars (and the lock screen) again.
         panelState.close()
         removePanel()
         statusBar?.remove(); statusBar = null
         navBar?.remove(); navBar = null
+        if (lockScreen != null) {
+            lockScreen?.remove(); lockScreen = null
+            showLockScreen()
+        }
         updateBars()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (lockScreen != null && somethingNeedsTheScreen()) hideLockScreen()
         val screen = screenSize()
         val system = runCatching { windows }.getOrDefault(emptyList())
             .filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }
@@ -159,6 +176,7 @@ class NavBarService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        lockScreen?.remove()
         panelState.close()
         removePanel()
         statusBar?.remove()
@@ -200,8 +218,56 @@ class NavBarService : AccessibilityService() {
         }
     }
 
+    private fun showLockScreen() {
+        if (lockScreen != null) return
+        panelState.close()
+        lockedAppWindow = activeAppWindow()
+        lockScreen = Overlay(screenSize().height(), Gravity.TOP) { LockScreenContent() }
+        // Windows Phone kept its status bar over the lock screen; put ours back on top.
+        if (statusBar != null) {
+            statusBar?.remove()
+            statusBar = Overlay(statusBarHeight(), Gravity.TOP) { StatusBarContent(it) }
+        }
+        updateLocked()
+    }
+
+    private fun hideLockScreen() {
+        lockScreen?.remove()
+        lockScreen = null
+        lockedAppWindow = null
+        LauncherLock.locked.value = false
+        updateLocked()
+    }
+
+    // A call, an alarm or anything else that opens over the lock (a different app window coming to
+    // the front) must not be hidden under Tessera's lock screen. It isn't a security lock, so it
+    // simply steps aside.
+    private fun somethingNeedsTheScreen(): Boolean {
+        val mode = audio?.mode
+        if (mode == android.media.AudioManager.MODE_RINGTONE || mode == android.media.AudioManager.MODE_IN_CALL ||
+            mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+        ) return true
+        val active = activeAppWindow() ?: return false
+        return lockedAppWindow != null && active != lockedAppWindow
+    }
+
+    private fun activeAppWindow(): Int? = runCatching { windows }.getOrDefault(emptyList())
+        .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }?.id
+
+    @Composable
+    private fun LockScreenContent() {
+        val list by NotificationStore.list.collectAsState()
+        val counts = remember(list) { NotificationStore.lockScreenCounts(this, list) }
+        LockScreen(
+            onUnlock = { hideLockScreen() },
+            missedCalls = counts.calls,
+            messages = counts.messages,
+            emails = counts.emails,
+        )
+    }
+
     private fun updateLocked() {
-        locked = keyguard?.isKeyguardLocked == true
+        locked = keyguard?.isKeyguardLocked == true || lockScreen != null
         if (locked && panelState.isVisible) panelState.close()
     }
 

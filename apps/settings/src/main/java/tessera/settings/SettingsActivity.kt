@@ -61,6 +61,7 @@ import java.time.format.DateTimeFormatter
 private enum class Category(val title: String, val summary: String) {
     StartTheme("start+theme", "background, accent color"),
     DateTime("date+time", "clock format"),
+    LockScreen("lock screen", "Tessera's lock screen on every wake"),
     SystemBars("system bars", "status bar, action center, navigation bar"),
 }
 
@@ -85,6 +86,7 @@ private fun SettingsApp() {
         null -> CategoryList(onOpen = { open = it })
         Category.StartTheme -> StartThemePage()
         Category.DateTime -> DateTimePage()
+        Category.LockScreen -> LockScreenPage()
         Category.SystemBars -> SystemBarsPage()
     }
 }
@@ -213,6 +215,32 @@ private fun SystemBarsPage() {
                 "Pull the status bar down for the action center. The bars step aside when an app goes fullscreen. " +
                 "Android asks you to turn this on in its accessibility settings: choose \"Tessera system bars\" there " +
                 "and turn it on. Works best with Android's three-button navigation.",
+        )
+    }
+}
+
+@Composable
+private fun LockScreenPage() {
+    val context = LocalContext.current
+    val store = rememberStore()
+    val on = TesseraTheme.settings.lockScreen
+    val barsOn = remember { isNavBarServiceOn(context) }
+    val androidSecure = remember { context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
+
+    SettingsPage(Category.LockScreen.title) {
+        SwitchRow("tessera lock screen", on) { store.setLockScreen(it) }
+        if (!barsOn) {
+            Footnote("Needs Tessera's system bars: turn them on under system bars first.")
+        }
+        Footnote(
+            if (androidSecure) {
+                "Android's lock still guards the phone: swipe Tessera's lock screen up, then unlock Android's " +
+                    "with your PIN, pattern or fingerprint."
+            } else {
+                "Android's own lock is set to none or swipe. Tessera's lock screen is then only a screen: it " +
+                    "doesn't stop anyone using the phone. To protect it, set a PIN in Android's security settings; " +
+                    "Tessera's lock screen comes first and Android's PIN after it."
+            },
         )
     }
 }
