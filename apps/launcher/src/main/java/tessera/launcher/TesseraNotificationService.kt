@@ -32,6 +32,8 @@ data class ActiveNotification(
     val contentIntent: PendingIntent?,
     val autoCancel: Boolean,
     val category: String?,
+    /** Can't be cleared: a call, a ringing alarm, USB mode, a download. Not counted on tiles. */
+    val ongoing: Boolean = false,
 )
 
 /** What the lock screen counts, like Windows Phone's: missed calls, messages, emails. */
@@ -41,7 +43,7 @@ data class LockScreenCounts(val calls: Int = 0, val messages: Int = 0, val email
 object NotificationStore {
     private val _list = MutableStateFlow<List<ActiveNotification>>(emptyList())
 
-    /** Newest first; no ongoing ones (music, downloads) or group summaries. */
+    /** Ongoing ones first (a call, an alarm, USB mode), then the rest newest first; no group summaries. */
     val list: StateFlow<List<ActiveNotification>> = _list.asStateFlow()
 
     private val _notifications = MutableStateFlow<Map<String, AppNotificationState>>(emptyMap())
@@ -61,13 +63,14 @@ object NotificationStore {
         }
 
     fun update(active: Array<StatusBarNotification>?) {
-        val shown = active.orEmpty()
-            // Ongoing notifications (downloads, music, background services) are left out, except a call
-            // in progress: it's the way back to the call screen.
-            .filter { (!it.isOngoing || it.notification.category == Notification.CATEGORY_CALL) && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-            .sortedByDescending { it.postTime }
+        // Like Android's shade, the action center lists ongoing notifications too (a call, a
+        // ringing alarm, USB mode): they're the way back to what's running. Tiles count only the rest.
+        val listed = active.orEmpty()
+            .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .sortedWith(compareByDescending<StatusBarNotification> { it.isOngoing }.thenByDescending { it.postTime })
+        val shown = listed.filter { !it.isOngoing || it.notification.category == Notification.CATEGORY_CALL }
 
-        _list.value = shown.map { sbn ->
+        _list.value = listed.map { sbn ->
             val n = sbn.notification
             val extras = n.extras
             ActiveNotification(
@@ -81,6 +84,7 @@ object NotificationStore {
                 contentIntent = n.contentIntent,
                 autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
                 category = n.category,
+                ongoing = sbn.isOngoing,
             )
         }
 
@@ -140,6 +144,7 @@ object NotificationStore {
         var messages = 0
         var emails = 0
         for (n in list) {
+            if (n.ongoing) continue
             when {
                 n.category == Notification.CATEGORY_MISSED_CALL ||
                     (n.packageName == dialer && n.category != Notification.CATEGORY_CALL) -> calls++

@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import android.app.Notification
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -555,7 +556,10 @@ class NavBarService : AccessibilityService() {
                 cellLevel = status.cellLevel,
                 wifiLevel = status.wifiLevel,
                 // One icon per app, like Windows Phone's notification glyphs.
-                notificationIcons = notifications.distinctBy { it.packageName }.mapNotNull { notificationItems.icon(it) },
+                // Ongoing ones (USB mode, background work) only in the action center, except calls and alarms.
+                notificationIcons = notifications
+                    .filter { !it.ongoing || it.category == Notification.CATEGORY_CALL || it.category == Notification.CATEGORY_ALARM }
+                    .distinctBy { it.packageName }.mapNotNull { notificationItems.icon(it) },
             ),
             height = with(LocalDensity.current) { heightPx.toDp() },
             cutouts = statusBarCutouts(heightPx),

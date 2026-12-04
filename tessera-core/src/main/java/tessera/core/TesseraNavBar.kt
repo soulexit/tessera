@@ -50,10 +50,12 @@ fun TesseraNavBar(
                 .fillMaxHeight()
                 .background(Color.Black)
                 .width(height),
+            // The buttons sit together in the middle, not spread to the ends.
+            verticalArrangement = Arrangement.Center,
         ) {
-            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.weight(1f).fillMaxWidth())
-            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.weight(1f).fillMaxWidth())
-            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.weight(1f).fillMaxWidth())
+            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
+            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
+            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
         }
     } else {
         Row(
@@ -62,10 +64,11 @@ fun TesseraNavBar(
                 .background(Color.Black)
                 .height(height),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.weight(1f).fillMaxHeight())
-            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.weight(1f).fillMaxHeight())
-            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.weight(1f).fillMaxHeight())
+            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
+            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
+            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
         }
     }
 }
@@ -92,3 +95,6 @@ private fun NavBarButton(icon: Int, description: String, onTouchDown: () -> Unit
 }
 
 private const val PRESSED_ALPHA = 0.2f
+
+/** Each button's width (its height down a side): wide enough to hit, close enough to reach. */
+private val NAV_BUTTON_SIZE = 96.dp

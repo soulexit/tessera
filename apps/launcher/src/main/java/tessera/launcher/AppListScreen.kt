@@ -208,8 +208,8 @@ private fun AppRow(
             Text(
                 text = app.label,
                 fontFamily = TesseraFontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.Light,
+                fontSize = 21.sp,
                 color = colors.textPrimary,
             )
         }

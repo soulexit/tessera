@@ -78,6 +78,7 @@ import tessera.contacts.CallKind
 import tessera.contacts.ContactPhoto
 import tessera.contacts.ContactSummary
 import tessera.contacts.Contacts
+import tessera.contacts.PhoneBook
 import tessera.controls.TesseraAppBarButton
 import tessera.controls.TesseraButton
 import tessera.controls.TesseraMessageBox
@@ -201,7 +202,7 @@ private fun PhoneScreen(dialRequest: MutableStateFlow<String?>) {
     Box(Modifier.fillMaxSize()) {
         TesseraPivot(
             appTitle = "PHONE",
-            titles = listOf("history", "speed dial"),
+            titles = listOf("history", "favourites"),
             appBar = {
                 TesseraAppBarButton(TesseraIcons.Keypad, "keypad") { page = Page.Keypad }
                 TesseraAppBarButton(TesseraIcons.People, "people") {
@@ -451,9 +452,9 @@ private fun CallMenu(entry: CallEntry, canBlock: Boolean, onDismiss: () -> Unit,
 @Composable
 private fun DialPage(number: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
-    val match by produceState<ContactSummary?>(null, number) {
-        value = if (number.length >= 3) withContext(Dispatchers.IO) { Contacts.lookup(context, number) } else null
-    }
+    // The phone book is read once; matching runs on every key.
+    val book by produceState<PhoneBook?>(null) { value = withContext(Dispatchers.IO) { PhoneBook.load(context) } }
+    val matches = remember(book, number) { book?.match(number).orEmpty() }
     val colors = TesseraTheme.colors
     TesseraPage(appTitle = "PHONE", title = "keypad") {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
@@ -480,14 +481,26 @@ private fun DialPage(number: String, onChange: (String) -> Unit) {
                     )
                 }
             }
-            Text(
-                text = match?.name.orEmpty(),
-                fontFamily = TesseraFontFamily,
-                fontSize = 18.sp,
-                color = colors.accent,
-                modifier = Modifier.height(28.dp),
-            )
-            Spacer(Modifier.weight(1f))
+            // People matching what's typed (by number, or by name spelled on the keys). Tapping one
+            // puts their number in; calling stays a separate tap on "call".
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                matches.forEach { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onChange(entry.number) }
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ContactPhoto(entry.contactId, size = 40.dp)
+                        Column {
+                            Text(entry.name, fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 20.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${entry.label} ${entry.number}", fontFamily = TesseraFontFamily, fontSize = 14.sp, color = colors.accent, maxLines = 1)
+                        }
+                    }
+                }
+            }
             Keypad(onKey = { onChange(number + it) })
             Spacer(Modifier.height(8.dp))
             Row(

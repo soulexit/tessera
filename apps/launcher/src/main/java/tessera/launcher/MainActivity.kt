@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -555,7 +556,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            1 -> {
+                            1 -> Box(
+                                // In landscape the camera's notch sits on a side; keep the list clear of it.
+                                Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                            ) {
                                 AppListScreen(
                                     apps = apps,
                                     recentApps = recentApps,

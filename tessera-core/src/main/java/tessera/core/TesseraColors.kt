@@ -23,6 +23,8 @@ object TesseraAccents {
     val Violet = TesseraAccent("Violet", Color(0xFFAA00FF))
     val Pink = TesseraAccent("Pink", Color(0xFFF472D0))
     val Magenta = TesseraAccent("Magenta", Color(0xFFD80073))
+    val Red = TesseraAccent("Red", Color(0xFFE51400))
+    val Amber = TesseraAccent("Amber", Color(0xFFF0A30A))
     val Gray = TesseraAccent("Gray", Color(0xFF6D6D6D))
 
     // Extended modern / pastel variants
@@ -33,7 +35,7 @@ object TesseraAccents {
     val SoftAmber = TesseraAccent("Soft Amber", Color(0xFFFFCC80))
     val SoftTeal = TesseraAccent("Soft Teal", Color(0xFF80CBC4))
 
-    val classic = listOf(Lime, Green, Emerald, Teal, Cyan, Cobalt, Indigo, Violet, Pink, Magenta, Gray)
+    val classic = listOf(Lime, Green, Emerald, Teal, Cyan, Cobalt, Indigo, Violet, Pink, Magenta, Red, Amber, Gray)
     val pastel = listOf(SoftCyan, SoftGreen, SoftViolet, SoftPink, SoftAmber, SoftTeal)
     val all = classic + pastel
 }
