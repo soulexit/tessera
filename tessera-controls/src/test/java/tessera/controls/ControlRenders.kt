@@ -43,6 +43,8 @@ import tessera.core.QuickToggle
 import tessera.core.rememberNotificationPanelState
 import androidx.compose.runtime.LaunchedEffect
 import tessera.core.TesseraFontFamily
+import tessera.core.Signal
+import tessera.core.SignalKind
 import tessera.core.TesseraIcons
 import tessera.core.BatteryStyle
 import tessera.core.TesseraNavBar
@@ -362,7 +364,8 @@ class ControlRenders {
             NotificationPanel(
                 state = state,
                 toggles = listOf(
-                    QuickToggle("Wi-Fi", true, TesseraIcons.Browser),
+                    QuickToggle("Wi-Fi", true, TesseraIcons.Browser, signal = Signal(SignalKind.Wifi, 2)),
+                    QuickToggle("mobile data", false, TesseraIcons.Browser, signal = Signal(SignalKind.Cellular, 3)),
                     QuickToggle("Bluetooth", false, TesseraIcons.Share),
                     QuickToggle("Location", true, TesseraIcons.Pin),
                     QuickToggle("mid", true, TesseraIcons.Brightness, id = "Brightness"),

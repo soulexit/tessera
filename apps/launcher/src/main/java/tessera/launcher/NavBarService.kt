@@ -75,6 +75,8 @@ import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tessera.core.NotificationPanel
+import tessera.core.Signal
+import tessera.core.SignalKind
 import tessera.core.TesseraSettings
 import tessera.core.NotificationPanelState
 import tessera.core.StatusBarCutout
@@ -844,6 +846,17 @@ class NavBarService : AccessibilityService() {
             openedAt = System.currentTimeMillis()
         }
         val rows = remember(list, openedAt, use24Hour) { notificationItems.rows(list, openedAt, use24Hour) }
+        // Wi-Fi and mobile data show the real signal, filling up as it changes.
+        val status by monitor.status.collectAsState()
+        val shownToggles = remember(toggles, status.wifiLevel, status.cellLevel) {
+            toggles.map { toggle ->
+                when (toggle.id) {
+                    "wifi" -> if (toggle.active) toggle.copy(signal = Signal(SignalKind.Wifi, status.wifiLevel ?: 0)) else toggle
+                    "mobile_data" -> status.cellLevel?.let { toggle.copy(signal = Signal(SignalKind.Cellular, it)) } ?: toggle
+                    else -> toggle
+                }
+            }
+        }
 
         val wide = landscape()
         NotificationPanel(
@@ -851,7 +864,7 @@ class NavBarService : AccessibilityService() {
             togglesPerRow = if (wide) 8 else 4,
             notificationColumns = if (wide) 2 else 1,
             handleHeight = if (wide) 16.dp else 28.dp,
-            toggles = toggles,
+            toggles = shownToggles,
             notifications = rows,
             onToggleClick = { toggle ->
                 if (quickActions.click(toggle.id)) panelState.close()

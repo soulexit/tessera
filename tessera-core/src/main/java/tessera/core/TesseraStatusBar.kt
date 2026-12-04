@@ -96,8 +96,8 @@ fun TesseraStatusBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(GAP),
             ) {
-                state.cellLevel?.let { CellSignal(it, ink) }
-                state.wifiLevel?.let { WifiSignal(it, ink) }
+                state.cellLevel?.let { SignalGlyph(SignalKind.Cellular, it.toFloat(), ink, Modifier.size(width = 15.dp, height = 12.dp)) }
+                state.wifiLevel?.let { SignalGlyph(SignalKind.Wifi, it.toFloat(), ink, Modifier.size(width = 16.dp, height = 12.dp)) }
                 state.notificationIcons.take(MAX_NOTIFICATION_ICONS).forEach {
                     Icon(bitmap = it, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
                 }
@@ -128,53 +128,6 @@ private val EDGE = 12.dp
 private val GAP = 8.dp
 
 private const val MAX_NOTIFICATION_ICONS = 4
-private fun Color.dim() = copy(alpha = 0.3f)
-
-// Four square bars of rising height; the lit ones show the level.
-@Composable
-private fun CellSignal(level: Int, ink: Color) {
-    Canvas(Modifier.size(width = 15.dp, height = 12.dp)) {
-        val bars = 4
-        val gap = size.width * 0.08f
-        val barWidth = (size.width - gap * (bars - 1)) / bars
-        for (i in 0 until bars) {
-            val barHeight = size.height * (i + 1) / bars
-            drawRect(
-                color = if (i < level) ink else ink.dim(),
-                topLeft = Offset(i * (barWidth + gap), size.height - barHeight),
-                size = Size(barWidth, barHeight),
-            )
-        }
-    }
-}
-
-// A dot and three arcs fanning up; the lit ones show the level.
-@Composable
-private fun WifiSignal(level: Int, ink: Color) {
-    Canvas(Modifier.size(width = 16.dp, height = 12.dp)) {
-        // Levels 0–4 light 0–3 arcs; the dot means connected.
-        val litArcs = level.coerceIn(0, 3)
-        val center = Offset(size.width / 2, size.height)
-        val stroke = size.height * 0.14f
-        drawCircle(ink, radius = stroke * 0.9f, center = Offset(center.x, center.y - stroke * 0.9f))
-        for (ring in 1..3) {
-            val radius = size.height * (0.32f + 0.22f * (ring - 1))
-            arc(center, radius, stroke, if (ring <= litArcs) ink else ink.dim())
-        }
-    }
-}
-
-private fun DrawScope.arc(center: Offset, radius: Float, stroke: Float, color: Color) {
-    drawArc(
-        color = color,
-        startAngle = 225f,
-        sweepAngle = 90f,
-        useCenter = false,
-        topLeft = Offset(center.x - radius, center.y - radius),
-        size = Size(radius * 2, radius * 2),
-        style = Stroke(width = stroke),
-    )
-}
 
 // An outlined battery filled to the charge, with a bolt while charging.
 @Composable

@@ -1,6 +1,7 @@
 package tessera.core
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -75,6 +76,8 @@ data class QuickToggle(
     val active: Boolean = false,
     val iconRes: Int = 0,
     val id: String = label,
+    /** Shown instead of the icon, filling up with the real strength (Wi-Fi, mobile data). */
+    val signal: Signal? = null,
 )
 
 /**
@@ -362,7 +365,11 @@ private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> U
             .clickable { onClick() }
             .padding(8.dp),
     ) {
-        if (toggle.iconRes != 0) {
+        val signal = toggle.signal
+        if (signal != null) {
+            val level by animateFloatAsState(signal.level.toFloat(), tween(600, easing = FastOutSlowInEasing), label = "signal")
+            SignalGlyph(signal.kind, level, ink, Modifier.align(Alignment.TopStart).size(width = 24.dp, height = 19.dp))
+        } else if (toggle.iconRes != 0) {
             Icon(
                 painter = painterResource(toggle.iconRes),
                 contentDescription = null,
