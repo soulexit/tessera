@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -283,13 +285,35 @@ fun NotificationPanel(
                     )
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(notificationColumns),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(notifications, key = { it.key.ifEmpty { it.hashCode().toString() } }) { notification ->
-                        NotificationRow(notification, colors) { onNotificationClick(notification) }
+                if (notificationColumns <= 1) {
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(notifications, key = { it.key.ifEmpty { it.hashCode().toString() } }) { notification ->
+                            NotificationRow(notification, colors) { onNotificationClick(notification) }
+                        }
+                    }
+                } else {
+                    // Each app's notifications stay together; apps take turns across the columns
+                    // (first app left, second right, third left again...), newest app first.
+                    val columns = remember(notifications, notificationColumns) {
+                        val byApp = notifications.groupBy { it.appName }.values.toList()
+                        List(notificationColumns) { column -> byApp.filterIndexed { i, _ -> i % notificationColumns == column }.flatten() }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        columns.forEach { column ->
+                            Column(Modifier.weight(1f)) {
+                                column.forEach { notification ->
+                                    key(notification.key.ifEmpty { notification.hashCode().toString() }) {
+                                        NotificationRow(notification, colors) { onNotificationClick(notification) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

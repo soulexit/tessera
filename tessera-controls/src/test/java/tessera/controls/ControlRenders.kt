@@ -246,6 +246,30 @@ class ControlRenders {
     }
 
     @Test
+    fun notificationPanelLandscape() {
+        // Wide panel: apps take turns across two columns, each app's notifications kept together.
+        tessera.render("notification-panel-landscape", width = 800.dp) {
+            val state = rememberNotificationPanelState()
+            LaunchedEffect(Unit) { state.open() }
+            NotificationPanel(
+                state = state,
+                toggles = listOf(QuickToggle("Wi-Fi", true, TesseraIcons.Browser), QuickToggle("mid", true, TesseraIcons.Brightness)),
+                notifications = listOf(
+                    NotificationItem("MESSAGING", "Alex", "Lunch tomorrow?", "2m ago", TesseraIcons.Messaging, key = "m1"),
+                    NotificationItem("CALENDAR", "Team standup", "In 30 minutes", "5m ago", TesseraIcons.Calendar, key = "c1"),
+                    NotificationItem("MESSAGING", "Deniz", "On my way", "8m ago", TesseraIcons.Messaging, key = "m2"),
+                    NotificationItem("EMAIL", "Weekly report", "Please review", "20m ago", TesseraIcons.Email, key = "e1"),
+                    NotificationItem("CALENDAR", "Dentist", "Tomorrow 10:00", "1h ago", TesseraIcons.Calendar, key = "c2"),
+                ),
+                onToggleClick = {},
+                togglesPerRow = 8,
+                notificationColumns = 2,
+                handleHeight = 16.dp,
+            )
+        }
+    }
+
+    @Test
     fun navBar() {
         // One lambda for both renders, so the held-down state carries over.
         val bar: @Composable () -> Unit = { TesseraNavBar() }
