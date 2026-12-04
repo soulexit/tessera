@@ -2,6 +2,7 @@ package tessera.settings
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import tessera.core.BatteryStyle
 import tessera.core.ClockFormat
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -39,6 +40,8 @@ class SettingsStore(private val context: Context) {
     fun setAppGlyphs(on: Boolean) = put(TesseraSettings.KEY_APP_GLYPHS, on.toString())
 
     fun setVolumeBar(on: Boolean) = put(TesseraSettings.KEY_VOLUME_BAR, on.toString())
+
+    fun setBatteryStyle(style: BatteryStyle) = put(TesseraSettings.KEY_BATTERY_STYLE, style.name)
 
     fun setNavBarVibration(on: Boolean) = put(TesseraSettings.KEY_NAV_BAR_VIBRATION, on.toString())
 

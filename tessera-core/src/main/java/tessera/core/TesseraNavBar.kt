@@ -1,7 +1,5 @@
 package tessera.core
 
-// Phone shell: always dark, like Windows Phone's, whatever the app theme. tessera-check: allow-file hard-coded-color
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,7 +46,7 @@ fun TesseraNavBar(
         Column(
             modifier = modifier
                 .fillMaxHeight()
-                .background(Color.Black)
+                .background(TesseraTheme.colors.background)
                 .width(height),
             // The buttons sit together in the middle, not spread to the ends.
             verticalArrangement = Arrangement.Center,
@@ -61,7 +59,7 @@ fun TesseraNavBar(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .background(Color.Black)
+                .background(TesseraTheme.colors.background)
                 .height(height),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -81,14 +79,14 @@ private fun NavBarButton(icon: Int, description: String, onTouchDown: () -> Unit
     Box(
         modifier = modifier
             // Windows Phone's pressed state: the whole button lit as a flat rectangle, no ripple.
-            .background(if (pressed) Color.White.copy(alpha = PRESSED_ALPHA) else Color.Transparent)
+            .background(if (pressed) TesseraTheme.colors.textPrimary.copy(alpha = PRESSED_ALPHA) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = description,
-            tint = Color.White,
+            tint = TesseraTheme.colors.textPrimary,
             modifier = Modifier.size(20.dp),
         )
     }

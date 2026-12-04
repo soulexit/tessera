@@ -1,7 +1,5 @@
 package tessera.core
 
-// Phone shell: always dark, like Windows Phone's, whatever the app theme. tessera-check: allow-file hard-coded-color
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +51,7 @@ data class StatusBarCutout(val start: Dp, val end: Dp)
 
 /**
  * Windows Phone's status bar: signal, Wi-Fi and notifications on the left; battery and time on the
- * right. White on black. The glyphs are drawn here (square bars, plain arcs), not taken from an icon set.
+ * right, in the theme's colours (white on black, or black on white in the light theme). The glyphs are drawn here (square bars, plain arcs), not taken from an icon set.
  *
  * [cutouts] are the screen's camera holes: icons start after one at the left or right edge, and the
  * left group stops before one in the middle.
@@ -64,12 +62,15 @@ fun TesseraStatusBar(
     modifier: Modifier = Modifier,
     height: Dp = 24.dp,
     cutouts: List<StatusBarCutout> = emptyList(),
+    battery: BatteryStyle = BatteryStyle.Icon,
 ) {
+    val ink = TesseraTheme.colors.textPrimary
+    val paper = TesseraTheme.colors.background
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .background(Color.Black),
+            .background(paper),
     ) {
         var startPad = EDGE
         var endPad = EDGE
@@ -95,20 +96,29 @@ fun TesseraStatusBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(GAP),
             ) {
-                state.cellLevel?.let { CellSignal(it) }
-                state.wifiLevel?.let { WifiSignal(it) }
+                state.cellLevel?.let { CellSignal(it, ink) }
+                state.wifiLevel?.let { WifiSignal(it, ink) }
                 state.notificationIcons.take(MAX_NOTIFICATION_ICONS).forEach {
-                    Icon(bitmap = it, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(bitmap = it, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
                 }
             }
             Spacer(Modifier.weight(1f))
-            Battery(state.batteryPercent, state.charging)
+            if (battery != BatteryStyle.Icon) {
+                Text(
+                    text = "${state.batteryPercent}%",
+                    fontFamily = TesseraFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 14.sp,
+                    color = if (state.batteryPercent <= LOW_BATTERY && !state.charging) LowBattery else ink,
+                )
+            }
+            if (battery != BatteryStyle.Percent) Battery(state.batteryPercent, state.charging, ink, paper)
             Text(
                 text = state.time,
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
-                color = Color.White,
+                color = ink,
             )
         }
     }
@@ -118,11 +128,11 @@ private val EDGE = 12.dp
 private val GAP = 8.dp
 
 private const val MAX_NOTIFICATION_ICONS = 4
-private val Dim = Color.White.copy(alpha = 0.3f)
+private fun Color.dim() = copy(alpha = 0.3f)
 
 // Four square bars of rising height; the lit ones show the level.
 @Composable
-private fun CellSignal(level: Int) {
+private fun CellSignal(level: Int, ink: Color) {
     Canvas(Modifier.size(width = 15.dp, height = 12.dp)) {
         val bars = 4
         val gap = size.width * 0.08f
@@ -130,7 +140,7 @@ private fun CellSignal(level: Int) {
         for (i in 0 until bars) {
             val barHeight = size.height * (i + 1) / bars
             drawRect(
-                color = if (i < level) Color.White else Dim,
+                color = if (i < level) ink else ink.dim(),
                 topLeft = Offset(i * (barWidth + gap), size.height - barHeight),
                 size = Size(barWidth, barHeight),
             )
@@ -140,16 +150,16 @@ private fun CellSignal(level: Int) {
 
 // A dot and three arcs fanning up; the lit ones show the level.
 @Composable
-private fun WifiSignal(level: Int) {
+private fun WifiSignal(level: Int, ink: Color) {
     Canvas(Modifier.size(width = 16.dp, height = 12.dp)) {
         // Levels 0–4 light 0–3 arcs; the dot means connected.
         val litArcs = level.coerceIn(0, 3)
         val center = Offset(size.width / 2, size.height)
         val stroke = size.height * 0.14f
-        drawCircle(Color.White, radius = stroke * 0.9f, center = Offset(center.x, center.y - stroke * 0.9f))
+        drawCircle(ink, radius = stroke * 0.9f, center = Offset(center.x, center.y - stroke * 0.9f))
         for (ring in 1..3) {
             val radius = size.height * (0.32f + 0.22f * (ring - 1))
-            arc(center, radius, stroke, if (ring <= litArcs) Color.White else Dim)
+            arc(center, radius, stroke, if (ring <= litArcs) ink else ink.dim())
         }
     }
 }
@@ -168,17 +178,17 @@ private fun DrawScope.arc(center: Offset, radius: Float, stroke: Float, color: C
 
 // An outlined battery filled to the charge, with a bolt while charging.
 @Composable
-private fun Battery(percent: Int, charging: Boolean) {
+private fun Battery(percent: Int, charging: Boolean, ink: Color, paper: Color) {
     Canvas(Modifier.size(width = 24.dp, height = 11.dp)) {
         val nub = size.width * 0.08f
         val body = Size(size.width - nub, size.height)
         val line = size.height * 0.1f
-        drawRect(Color.White, size = body, style = Stroke(width = line))
-        drawRect(Color.White, topLeft = Offset(body.width, size.height * 0.3f), size = Size(nub, size.height * 0.4f))
+        drawRect(ink, size = body, style = Stroke(width = line))
+        drawRect(ink, topLeft = Offset(body.width, size.height * 0.3f), size = Size(nub, size.height * 0.4f))
         val inset = line * 2
         val fill = (body.width - inset * 2) * percent.coerceIn(0, 100) / 100f
         drawRect(
-            color = if (percent <= LOW_BATTERY && !charging) LowBattery else Color.White,
+            color = if (percent <= LOW_BATTERY && !charging) LowBattery else ink,
             topLeft = Offset(inset, inset),
             size = Size(fill, body.height - inset * 2),
         )
@@ -195,11 +205,12 @@ private fun Battery(percent: Int, charging: Boolean) {
                 lineTo(w * 0.52f, h * 0.42f)
                 close()
             }
-            drawPath(bolt, Color.Black)
-            drawPath(bolt, Color.White, style = Stroke(width = line * 0.8f))
+            drawPath(bolt, paper)
+            drawPath(bolt, ink, style = Stroke(width = line * 0.8f))
         }
     }
 }
 
 private const val LOW_BATTERY = 15
+// Windows Phone's red, in both themes. tessera-check: allow hard-coded-color
 private val LowBattery = Color(0xFFE51400)

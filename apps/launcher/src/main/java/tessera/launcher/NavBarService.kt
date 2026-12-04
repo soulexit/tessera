@@ -781,6 +781,8 @@ class NavBarService : AccessibilityService() {
         val time = remember(status.minute, use24Hour) {
             LocalTime.now().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")).lowercase(Locale.getDefault())
         }
+        // The bar follows the light or dark theme, but stays dark over the always-dark lock screen.
+        TesseraTheme(darkTheme = if (locked) true else null) {
         TesseraStatusBar(
             state = StatusBarState(
                 time = time,
@@ -796,8 +798,10 @@ class NavBarService : AccessibilityService() {
             ),
             height = with(LocalDensity.current) { heightPx.toDp() },
             cutouts = statusBarCutouts(heightPx),
+            battery = TesseraTheme.settings.batteryStyle,
             modifier = Modifier.pullsDownNotificationPanel(panelState, enabled = !locked),
         )
+        }
     }
 
     @Composable

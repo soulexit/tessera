@@ -43,6 +43,7 @@ import tessera.core.rememberNotificationPanelState
 import androidx.compose.runtime.LaunchedEffect
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
+import tessera.core.BatteryStyle
 import tessera.core.TesseraNavBar
 import tessera.core.TesseraPinPad
 import tessera.core.StatusBarCutout
@@ -266,9 +267,25 @@ class ControlRenders {
             Column {
                 TesseraStatusBar(StatusBarState(time = "23:41", batteryPercent = 72, cellLevel = 3, wifiLevel = 4))
                 Spacer(Modifier.height(8.dp))
-                TesseraStatusBar(StatusBarState(time = "9:05", batteryPercent = 9, charging = true, wifiLevel = 1))
+                TesseraStatusBar(StatusBarState(time = "9:05", batteryPercent = 9, charging = true, wifiLevel = 1), battery = BatteryStyle.Both)
                 Spacer(Modifier.height(8.dp))
                 TesseraStatusBar(StatusBarState(time = "12:00", batteryPercent = 8))
+            }
+        }
+    }
+
+    @Test
+    fun lightBars() {
+        // The light theme: black on white, like the apps under them.
+        tessera.render("light-bars", width = 360.dp, darkTheme = false) {
+            Column {
+                TesseraStatusBar(StatusBarState(time = "23:41", batteryPercent = 72, cellLevel = 3, wifiLevel = 4))
+                Spacer(Modifier.height(8.dp))
+                TesseraStatusBar(StatusBarState(time = "9:05", batteryPercent = 9, charging = true, wifiLevel = 1), battery = BatteryStyle.Both)
+                Spacer(Modifier.height(8.dp))
+                TesseraStatusBar(StatusBarState(time = "12:00", batteryPercent = 8, cellLevel = 2), battery = BatteryStyle.Percent)
+                Spacer(Modifier.height(8.dp))
+                TesseraNavBar()
             }
         }
     }

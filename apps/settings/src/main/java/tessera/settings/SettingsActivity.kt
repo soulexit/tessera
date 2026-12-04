@@ -66,6 +66,7 @@ import tessera.controls.TesseraMessageBox
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraToggleSwitch
+import tessera.core.BatteryStyle
 import tessera.core.ClockFormat
 import tessera.core.QuickActionInfo
 import tessera.core.TesseraQuickActions
@@ -275,6 +276,11 @@ private fun SystemBarsPage() {
         SwitchRow("navigation bar", navBar) { store.setNavBar(it) }
         if (navBar) SwitchRow("navigation bar vibration", vibration) { store.setNavBarVibration(it) }
         SwitchRow("volume bar", TesseraTheme.settings.volumeBar) { store.setVolumeBar(it) }
+        SectionLabel("battery in the status bar")
+        val battery = TesseraTheme.settings.batteryStyle
+        Option("icon", battery == BatteryStyle.Icon, null) { store.setBatteryStyle(BatteryStyle.Icon) }
+        Option("percentage", battery == BatteryStyle.Percent, null) { store.setBatteryStyle(BatteryStyle.Percent) }
+        Option("icon and percentage", battery == BatteryStyle.Both, null) { store.setBatteryStyle(BatteryStyle.Both) }
         Footnote(
             "Tessera draws its own status bar, action center and navigation bar over Android's, in every app. " +
                 "Pull the status bar down for the action center. The bars step aside when an app goes fullscreen. " +
