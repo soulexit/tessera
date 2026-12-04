@@ -5,12 +5,23 @@ import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.compose.ui.graphics.ImageBitmap
 import tessera.core.TesseraIcons
 
+/** A one-colour icon for an app: one of Tessera's glyphs, or a mask made from the app's own icon. */
+sealed interface AppGlyph {
+    data class Res(@androidx.annotation.DrawableRes val id: Int) : AppGlyph
+
+    /** White where the icon is, see-through elsewhere; drawn tinted like a glyph. */
+    data class Mask(val image: ImageBitmap) : AppGlyph
+}
+
 /**
- * White glyphs for other apps, shown on the accent colour in the app list and on their tiles, as
- * Windows Phone did: popular apps get their logo (from Simple Icons), the phone's own apps a Fluent
- * glyph for what they are (camera, gallery, calculator, …), found by the roles Android gives them.
+ * One-colour icons for other apps, shown on the accent colour in the app list and on their tiles,
+ * as Windows Phone did. Each app's own icon without its colours comes first: its themed icon
+ * (Android 13+), else the logo of its adaptive icon. Without a usable one: popular apps' logos
+ * (Simple Icons), then a Fluent glyph for what the phone's own apps are (camera, calculator, …),
+ * found by the roles Android gives them.
  */
 object AppGlyphs {
 
@@ -25,6 +36,14 @@ object AppGlyphs {
         "com.instagram.barcelona" to R.drawable.ic_brand_threads,
         "com.google.android.youtube" to R.drawable.ic_brand_youtube,
         "com.google.android.apps.youtube.music" to R.drawable.ic_brand_youtubemusic,
+        // Patched YouTube builds (Morphe, ReVanced, RVX)
+        "app.morphe.android.youtube" to R.drawable.ic_brand_youtube,
+        "app.revanced.android.youtube" to R.drawable.ic_brand_youtube,
+        "app.rvx.android.youtube" to R.drawable.ic_brand_youtube,
+        "app.morphe.android.apps.youtube.music" to R.drawable.ic_brand_youtubemusic,
+        "app.revanced.android.apps.youtube.music" to R.drawable.ic_brand_youtubemusic,
+        "app.rvx.android.apps.youtube.music" to R.drawable.ic_brand_youtubemusic,
+        "com.google.android.googlequicksearchbox" to R.drawable.ic_brand_google,
         "com.spotify.music" to R.drawable.ic_brand_spotify,
         "com.facebook.katana" to R.drawable.ic_brand_facebook,
         "com.facebook.lite" to R.drawable.ic_brand_facebook,
@@ -101,13 +120,16 @@ object AppGlyphs {
     )
 
     /**
-     * A glyph for each of [packages] that has one. Asks Android which apps fill which roles, so
-     * call it once per change of the app list, off the main thread if it can be.
+     * A glyph for each app that has one. Draws every icon and asks Android which apps fill which
+     * roles: call it off the main thread, once per change of the app list.
      */
-    fun load(context: Context, packages: Collection<String>): Map<String, Int> {
+    fun load(context: Context, apps: Collection<AppInfo>): Map<String, AppGlyph> {
         val roles = roles(context)
-        return packages.mapNotNull { pkg ->
-            val glyph = TESSERA_GLYPHS[pkg] ?: BRANDS[pkg] ?: SYSTEM_APPS[pkg] ?: roles[pkg]
+        return apps.mapNotNull { app ->
+            val pkg = app.packageName
+            val glyph = TESSERA_GLYPHS[pkg]?.let(AppGlyph::Res)
+                ?: IconMask.of(app.icon)?.let(AppGlyph::Mask)
+                ?: (BRANDS[pkg] ?: SYSTEM_APPS[pkg] ?: roles[pkg])?.let(AppGlyph::Res)
             glyph?.let { pkg to it }
         }.toMap()
     }

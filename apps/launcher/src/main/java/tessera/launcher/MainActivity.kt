@@ -177,10 +177,9 @@ class MainActivity : ComponentActivity() {
                 val apps = remember(appsRevision) { getInstalledApps(context) }
                 // White glyphs for other apps too (Tessera Settings can turn them off); Tessera's own always.
                 val glyphsOn = TesseraTheme.settings.appGlyphs
-                val glyphs by produceState<Map<String, Int>>(TESSERA_GLYPHS, apps, glyphsOn) {
-                    value = if (!glyphsOn) TESSERA_GLYPHS else withContext(Dispatchers.IO) {
-                        AppGlyphs.load(context, apps.map { it.packageName })
-                    }
+                val ownGlyphs = remember { TESSERA_GLYPHS.mapValues { AppGlyph.Res(it.value) } }
+                val glyphs by produceState<Map<String, AppGlyph>>(ownGlyphs, apps, glyphsOn) {
+                    value = if (!glyphsOn) ownGlyphs else withContext(Dispatchers.Default) { AppGlyphs.load(context, apps) }
                 }
                 val recentStore = remember { RecentAppsStore(context) }
                 var recentRevision by remember { mutableStateOf(0) }
@@ -358,7 +357,8 @@ class MainActivity : ComponentActivity() {
                             label = app.label,
                             size = TileSize.Medium,
                             // A white glyph where there's one, like the built-in tiles; otherwise the app's icon.
-                            iconRes = glyphs[pkg] ?: 0,
+                            iconRes = (glyphs[pkg] as? AppGlyph.Res)?.id ?: 0,
+                            iconMask = (glyphs[pkg] as? AppGlyph.Mask)?.image,
                             iconDrawable = if (pkg in glyphs) null else app.icon,
                             packageName = pkg,
                         )

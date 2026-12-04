@@ -212,7 +212,7 @@ private fun TileFront(
             LabelShade()
         }
         // On an icon front the count sits beside the icon (see IconWithCount); elsewhere in the corner.
-        val iconFront = data.images.isEmpty() && data.frontTitle == null && (data.iconDrawable != null || data.iconRes != 0)
+        val iconFront = data.images.isEmpty() && data.frontTitle == null && (data.iconMask != null || data.iconDrawable != null || data.iconRes != 0)
         if (data.badge > 0 && !iconFront) {
             Text(
                 text = data.badge.toString(),
@@ -308,6 +308,15 @@ private fun TileFront(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 8.dp, bottom = subtitleBottom),
+                )
+            }
+        } else if (data.iconMask != null) {
+            IconWithCount(data.badge, glyphSize, data.size, cellSize) { modifier ->
+                Icon(
+                    bitmap = data.iconMask,
+                    contentDescription = data.label,
+                    tint = colors.textOnAccent,
+                    modifier = modifier.size(glyphSize),
                 )
             }
         } else if (data.iconDrawable != null) {

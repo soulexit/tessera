@@ -61,7 +61,7 @@ const val RECENT_APP_COUNT = 3
 fun AppListScreen(
     apps: List<AppInfo>,
     /** White glyphs by package, shown on the accent instead of the app's icon. */
-    glyphs: Map<String, Int> = TESSERA_GLYPHS,
+    glyphs: Map<String, AppGlyph> = TESSERA_GLYPHS.mapValues { AppGlyph.Res(it.value) },
     onAppClick: (AppInfo) -> Unit,
     recentApps: List<AppInfo> = emptyList(),
     onPinApp: (AppInfo) -> Unit,
@@ -165,7 +165,7 @@ fun AppListScreen(
 @Composable
 private fun AppRow(
     app: AppInfo,
-    glyph: Int?,
+    glyph: AppGlyph?,
     onClick: (AppInfo) -> Unit,
     onLongClick: (AppInfo) -> Unit,
 ) {
@@ -193,12 +193,20 @@ private fun AppRow(
                     modifier = Modifier.size(40.dp).background(colors.accent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(glyph),
-                        contentDescription = app.label,
-                        tint = colors.textOnAccent,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    when (glyph) {
+                        is AppGlyph.Res -> Icon(
+                            painter = painterResource(glyph.id),
+                            contentDescription = app.label,
+                            tint = colors.textOnAccent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        is AppGlyph.Mask -> Icon(
+                            bitmap = glyph.image,
+                            contentDescription = app.label,
+                            tint = colors.textOnAccent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             } else {
                 DrawableImage(

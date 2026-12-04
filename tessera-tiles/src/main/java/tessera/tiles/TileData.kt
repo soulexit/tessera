@@ -11,6 +11,11 @@ data class TileData(
     val size: TileSize = TileSize.Medium,
     @DrawableRes val iconRes: Int = 0,
     val iconDrawable: Drawable? = null,
+    /**
+     * A one-colour icon (its shape is the picture's opacity), drawn like a glyph in the tile's text
+     * colour: e.g. an app's own icon without its colours. Wins over [iconRes] and [iconDrawable].
+     */
+    val iconMask: ImageBitmap? = null,
     val accentOverride: Color? = null,
     val badge: Int = 0,
     val liveContent: String? = null,

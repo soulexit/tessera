@@ -94,7 +94,8 @@ newer Android; an Android 10 phone crashed on one (`ContentProvider.requireConte
 
 ## Gotchas we hit
 
-- **Other apps' glyphs live in the launcher.** `AppGlyphs` maps packages to a white glyph: Tessera's own, popular apps' logos (Simple Icons, `ic_brand_*`), then Fluent glyphs for the phone's own apps by their Android role. Add brands there, not to `TesseraIcons`.
+- **Other apps' glyphs live in the launcher.** `AppGlyphs` gives each app a one-colour icon: Tessera's own glyph, else its own icon without colours (`IconMask`: the themed icon on Android 13+, else the white logo of its adaptive icon), else a popular app's logo (Simple Icons, `ic_brand_*`), else a Fluent glyph for its Android role. Add brands there, not to `TesseraIcons`.
+- **Android's vector parser misreads packed arc flags.** SVG paths like `a1 1 0 01-2 0` (flags `0` and `1` run together) draw mangled shapes; write the flags out (`a 1 1 0 0 1 -2 0`) when converting icons.
 - **Icons fill their box.** `TesseraIcons` are Fluent UI System Icons on a 24×24 grid: filled for tiles and apps, outlined for actions. They fill the size you give them, so keep them modest (about 40dp on a medium tile, 18–20dp in bars and lists). Add new icons from the same set and list them in `TesseraIcons.all`.
 - **Taps outside a parent's bounds are ignored.** A child drawn beyond its parent (like tile corner buttons) only receives taps inside the parent's area, so make the parent cover it.
 - **Overlapping siblings swallow taps.** Only the topmost sibling under the finger gets the touch; disable full-width overlays when they're not needed.
