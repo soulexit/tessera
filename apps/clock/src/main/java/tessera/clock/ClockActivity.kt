@@ -409,12 +409,15 @@ private fun AlarmEditor(id: Int, onDone: () -> Unit) {
             return
         }
         "sound" -> {
+            val file = rememberSoundFilePicker(context) { alarm = alarm.copy(sound = it); picking = null }
             TesseraListPickerPage(
                 appTitle = APP_TITLE,
                 title = "sound",
-                options = sounds.map { TesseraOption(it.first, it.second) },
+                options = soundOptions(context, sounds, alarm.sound, "default"),
                 selected = alarm.sound.orEmpty(),
-                onSelect = { alarm = alarm.copy(sound = it.ifEmpty { null }); picking = null },
+                onSelect = {
+                    if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else { alarm = alarm.copy(sound = it.ifEmpty { null }); picking = null }
+                },
             )
             return
         }
@@ -470,7 +473,7 @@ private fun AlarmEditor(id: Int, onDone: () -> Unit) {
                 modifier = Modifier.padding(top = 6.dp),
             )
             Label("sound")
-            TesseraPickerField(sounds.firstOrNull { it.second == alarm.sound.orEmpty() }?.first ?: "default", { picking = "sound" })
+            TesseraPickerField(soundName(context, sounds, alarm.sound, "default"), { picking = "sound" })
             Label("snooze")
             TesseraPickerField("${alarm.snoozeMinutes} minutes", { picking = "snooze" })
             Spacer(Modifier.height(24.dp))

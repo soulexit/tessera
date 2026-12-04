@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone's shared storage, and memory cards (outside it, so the root). -->
+<paths>
+    <external-path name="phone" path="." />
+    <root-path name="cards" path="." />
+</paths>

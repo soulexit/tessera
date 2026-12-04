@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -209,7 +211,9 @@ private fun TileFront(
             TileImages(data, cellSize)
             LabelShade()
         }
-        if (data.badge > 0) {
+        // On an icon front the count sits beside the icon (see IconWithCount); elsewhere in the corner.
+        val iconFront = data.images.isEmpty() && data.frontTitle == null && (data.iconDrawable != null || data.iconRes != 0)
+        if (data.badge > 0 && !iconFront) {
             Text(
                 text = data.badge.toString(),
                 style = typography.badge,
@@ -309,22 +313,22 @@ private fun TileFront(
         } else if (data.iconDrawable != null) {
             // Converted once, not on every redraw (dragging and flips redraw many times a second).
             val bitmap = remember(data.iconDrawable) { data.iconDrawable.toBitmap(128, 128).asImageBitmap() }
-            androidx.compose.foundation.Image(
-                bitmap = bitmap,
-                contentDescription = data.label,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(appIconSize),
-            )
+            IconWithCount(data.badge, appIconSize, data.size, cellSize) { modifier ->
+                androidx.compose.foundation.Image(
+                    bitmap = bitmap,
+                    contentDescription = data.label,
+                    modifier = modifier.size(appIconSize),
+                )
+            }
         } else if (data.iconRes != 0) {
-            Icon(
-                painter = painterResource(data.iconRes),
-                contentDescription = data.label,
-                tint = colors.textOnAccent,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(glyphSize),
-            )
+            IconWithCount(data.badge, glyphSize, data.size, cellSize) { modifier ->
+                Icon(
+                    painter = painterResource(data.iconRes),
+                    contentDescription = data.label,
+                    tint = colors.textOnAccent,
+                    modifier = modifier.size(glyphSize),
+                )
+            }
         }
 
         if (data.size != TileSize.Small) {
@@ -516,3 +520,68 @@ private const val SLIDESHOW_MS = 6_000L
 private const val SLIDE_MS = 600
 private const val MOSAIC_MS = 2_000L
 private const val MOSAIC_TURN_MS = 500
+
+/**
+ * The tile's icon, centred, with its notification count beside it as on Windows Phone: when a count
+ * arrives the icon slides left to make room and the number fades in; a new number slides up.
+ * Positions are read late (in `offset {}` / `graphicsLayer {}`), so only drawing reruns while it moves.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.IconWithCount(
+    count: Int,
+    iconSize: Dp,
+    size: TileSize,
+    cellSize: Dp,
+    icon: @Composable (Modifier) -> Unit,
+) {
+    val colors = TesseraTheme.colors
+    val density = LocalDensity.current
+    val gapPx = with(density) { (if (size == TileSize.Small) 3.dp else 8.dp).toPx() }
+    val iconHalfPx = with(density) { iconSize.toPx() } / 2
+    // The last count stays on screen while it fades away.
+    var shownCount by remember { mutableStateOf(count) }
+    if (count > 0) shownCount = count
+    var countWidth by remember { mutableStateOf(0) }
+    val showing = count > 0
+    val shift = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showing) (countWidth + gapPx) / 2f else 0f,
+        animationSpec = tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "iconShift",
+    )
+    val countAlpha = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showing) 1f else 0f,
+        animationSpec = tween(if (showing) 300 else 200, delayMillis = if (showing) 120 else 0),
+        label = "countAlpha",
+    )
+
+    icon(Modifier.align(Alignment.Center).offset { IntOffset(-kotlin.math.round(shift.value).toInt(), 0) })
+
+    val fontSize = when (size) {
+        TileSize.Small -> 18.sp
+        TileSize.Large -> 48.sp
+        else -> 32.sp
+    } * (cellSize / REFERENCE_CELL)
+    androidx.compose.animation.AnimatedContent(
+        targetState = shownCount,
+        transitionSpec = {
+            (androidx.compose.animation.slideInVertically(tween(250)) { it / 2 } + androidx.compose.animation.fadeIn(tween(250))) togetherWith
+                (androidx.compose.animation.slideOutVertically(tween(200)) { -it / 2 } + androidx.compose.animation.fadeOut(tween(200)))
+        },
+        label = "count",
+        modifier = Modifier
+            .align(Alignment.Center)
+            .onSizeChanged { countWidth = it.width }
+            .offset { IntOffset(kotlin.math.round(iconHalfPx + gapPx + countWidth / 2f - shift.value).toInt(), 0) }
+            .graphicsLayer { alpha = countAlpha.value },
+    ) { value ->
+        Text(
+            text = value.toString(),
+            fontFamily = tessera.core.TesseraFontFamily,
+            fontWeight = FontWeight.Light,
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            color = colors.textOnAccent,
+            maxLines = 1,
+        )
+    }
+}

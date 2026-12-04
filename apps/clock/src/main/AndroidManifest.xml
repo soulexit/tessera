@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Changes the shared 12/24-hour setting from its settings page (Tessera Settings declares it). -->
+    <!-- Changes the shared 12/24-hour setting and alarm sound from its settings page (Tessera Settings declares it). -->
     <uses-permission android:name="tessera.permission.CHANGE_SETTINGS" />
 
     <application

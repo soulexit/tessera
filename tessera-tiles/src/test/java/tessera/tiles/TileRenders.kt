@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,6 +120,21 @@ class TileRenders {
                 TileData("w-large", "Weather", TileSize.Large, frontTitle = "24°", frontSubtitle = "sunny · 28° / 17°",
                     frontIcon = TesseraIcons.WeatherSunny, animation = TileAnimation.None),
             ))
+        }
+    }
+
+    @Test
+    fun countArrives() {
+        tessera.filmstrip("tile-count-arrives", startMs = 200, durationMs = 1400, frames = 8) {
+            var count by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(300); count = 3
+                kotlinx.coroutines.delay(800); count = 12
+            }
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                Tile(TileData("m", "Messaging", TileSize.Medium, TesseraIcons.Messaging, badge = count, animation = TileAnimation.None), cellSize = 60.dp)
+                Tile(TileData("s", "Phone", TileSize.Small, TesseraIcons.Phone, badge = count, animation = TileAnimation.None), cellSize = 60.dp)
+            }
         }
     }
 

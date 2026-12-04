@@ -42,12 +42,19 @@ import tessera.core.TesseraTheme
 
 /** Clock & Alarms' own settings: how alarms ring, and the week's first day. */
 class ClockPrefs(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("clock_settings", Context.MODE_PRIVATE)
 
-    /** The sound of alarms set to "default", and of the timer; null for the phone's alarm sound. */
+    /**
+     * The sound of alarms set to "default", and of the timer; null for the phone's alarm sound.
+     * Shared with Tessera Settings' sounds page; kept here too for when that app isn't installed.
+     */
     var alarmSound: String?
-        get() = prefs.getString("sound", null)
-        set(value) = prefs.edit().putString("sound", value).apply()
+        get() = if (TesseraSettings.isInstalled(app)) TesseraSettings.read(app).alarmSound else prefs.getString("sound", null)
+        set(value) {
+            prefs.edit().putString("sound", value).apply()
+            TesseraSettings.write(app, TesseraSettings.KEY_ALARM_SOUND, value.orEmpty())
+        }
 
     /** Snooze length new alarms start with. */
     var snoozeMinutes: Int
@@ -115,7 +122,7 @@ fun ClockSettingsPage(revision: Int, onPick: (ClockSetting) -> Unit) {
         TesseraPickerField(formatText(format), { onPick(ClockSetting.ClockFormat) })
 
         SettingLabel("alarm sound")
-        TesseraPickerField(prefs.alarmSound?.let { uri -> sounds.firstOrNull { it.second == uri }?.first } ?: "phone's alarm sound", { onPick(ClockSetting.Sound) })
+        TesseraPickerField(soundName(context, sounds, prefs.alarmSound, "phone's alarm sound"), { onPick(ClockSetting.Sound) })
         SettingLabel("snooze for")
         TesseraPickerField(minutesText(prefs.snoozeMinutes), { onPick(ClockSetting.Snooze) })
         SettingLabel("stop ringing after")
@@ -160,12 +167,16 @@ fun ClockSettingPicker(setting: ClockSetting, appTitle: String, onDone: () -> Un
         )
         ClockSetting.Sound -> {
             val sounds by produceSounds(context)
+            val current = prefs.alarmSound
+            val file = rememberSoundFilePicker(context) { prefs.alarmSound = it; onDone() }
             TesseraListPickerPage(
                 appTitle = appTitle,
                 title = "alarm sound",
-                options = sounds.map { (name, uri) -> TesseraOption(if (uri.isEmpty()) "phone's alarm sound" else name, uri) },
-                selected = prefs.alarmSound.orEmpty(),
-                onSelect = { prefs.alarmSound = it.ifEmpty { null }; onDone() },
+                options = soundOptions(context, sounds, current, "phone's alarm sound"),
+                selected = current.orEmpty(),
+                onSelect = {
+                    if (it == CHOOSE_FILE) file.launch(arrayOf("audio/*")) else { prefs.alarmSound = it.ifEmpty { null }; onDone() }
+                },
             )
         }
         ClockSetting.Snooze -> TesseraListPickerPage(

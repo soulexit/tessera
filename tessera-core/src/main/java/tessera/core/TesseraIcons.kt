@@ -74,6 +74,18 @@ object TesseraIcons {
     @DrawableRes val WeatherSleet = R.drawable.ic_tessera_weather_sleet
     @DrawableRes val WeatherFog = R.drawable.ic_tessera_weather_fog
     @DrawableRes val Location = R.drawable.ic_tessera_location
+    @DrawableRes val Vibrate = R.drawable.ic_tessera_vibrate
+    @DrawableRes val Document = R.drawable.ic_tessera_document
+    @DrawableRes val FolderAdd = R.drawable.ic_tessera_folder_add
+    @DrawableRes val Sort = R.drawable.ic_tessera_sort
+    @DrawableRes val Copy = R.drawable.ic_tessera_copy
+    @DrawableRes val Cut = R.drawable.ic_tessera_cut
+    @DrawableRes val Paste = R.drawable.ic_tessera_paste
+    @DrawableRes val Select = R.drawable.ic_tessera_select
+    @DrawableRes val Storage = R.drawable.ic_tessera_storage
+    @DrawableRes val Archive = R.drawable.ic_tessera_archive
+    @DrawableRes val Info = R.drawable.ic_tessera_info
+    @DrawableRes val Rename = R.drawable.ic_tessera_rename
 
     /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
     @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
@@ -109,6 +121,18 @@ object TesseraIcons {
         "WeatherSleet" to WeatherSleet,
         "WeatherFog" to WeatherFog,
         "Location" to Location,
+        "Vibrate" to Vibrate,
+        "Document" to Document,
+        "FolderAdd" to FolderAdd,
+        "Sort" to Sort,
+        "Copy" to Copy,
+        "Cut" to Cut,
+        "Paste" to Paste,
+        "Select" to Select,
+        "Storage" to Storage,
+        "Archive" to Archive,
+        "Info" to Info,
+        "Rename" to Rename,
         "Browser" to Browser,
         "Video" to Video,
         "Download" to Download,

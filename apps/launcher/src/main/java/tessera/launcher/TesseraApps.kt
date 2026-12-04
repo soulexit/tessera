@@ -6,6 +6,7 @@ import tessera.core.TesseraIcons
 val TESSERA_GLYPHS = mapOf(
     "tessera.calendar" to TesseraIcons.Calendar,
     "tessera.clock" to TesseraIcons.Alarm,
+    "tessera.files" to TesseraIcons.Files,
     "tessera.launcher" to TesseraIcons.StartButton,
     "tessera.messaging" to TesseraIcons.Messaging,
     "tessera.people" to TesseraIcons.People,

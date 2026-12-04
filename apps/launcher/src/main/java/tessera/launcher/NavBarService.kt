@@ -79,6 +79,8 @@ import tessera.core.NotificationPanelState
 import tessera.core.StatusBarCutout
 import tessera.core.StatusBarState
 import tessera.core.TesseraNavBar
+import tessera.core.TesseraVolumeBar
+import androidx.compose.ui.graphics.graphicsLayer
 import tessera.core.TesseraStatusBar
 import tessera.core.TesseraTheme
 import tessera.core.pullsDownNotificationPanel
@@ -162,7 +164,9 @@ class NavBarService : AccessibilityService() {
         })
         updateLocked()
         navBarOn = TesseraSettings.read(this).navBar
+        volumeBarOn = TesseraSettings.read(this).volumeBar
         stopWatchingSettings = TesseraSettings.observe(this) {
+            volumeBarOn = TesseraSettings.read(this).volumeBar
             val on = TesseraSettings.read(this).navBar
             if (on != navBarOn) {
                 navBarOn = on
@@ -201,6 +205,98 @@ class NavBarService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = refreshFromWindows()
+
+    // --- The volume bar: the volume keys change the volume here and show Tessera's strip. ---
+
+    private var volumeBarOn = true
+    private var volumeBar: Overlay? = null
+    private val volume = androidx.compose.runtime.mutableStateOf(VolumeInfo(android.media.AudioManager.STREAM_RING, "", 0, 1, null))
+    private val volumeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val hideVolume = Runnable { volumeBar?.remove(); volumeBar = null }
+
+    private data class VolumeInfo(val stream: Int, val label: String, val level: Int, val max: Int, val vibrate: Boolean?)
+
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
+        val raise = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+        val lower = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!raise && !lower) return false
+        val audio = audio ?: return false
+        // A ringing call or alarm keeps Android's handling, so the keys can silence it.
+        if (!volumeBarOn || audio.mode == android.media.AudioManager.MODE_RINGTONE || alarmSounding()) return false
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            val stream = volumeStream()
+            runCatching {
+                audio.adjustStreamVolume(stream, if (raise) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0)
+            }
+            showVolumeBar(stream)
+        }
+        return true
+    }
+
+    private fun alarmSounding(): Boolean = audio?.activePlaybackConfigurations.orEmpty()
+        .any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_ALARM }
+
+    // In a call, the call; with something playing, media; otherwise the ringer and notifications.
+    private fun volumeStream(): Int {
+        val audio = audio ?: return android.media.AudioManager.STREAM_RING
+        return when {
+            audio.mode == android.media.AudioManager.MODE_IN_CALL || audio.mode == android.media.AudioManager.MODE_IN_COMMUNICATION ->
+                android.media.AudioManager.STREAM_VOICE_CALL
+            audio.isMusicActive -> android.media.AudioManager.STREAM_MUSIC
+            else -> android.media.AudioManager.STREAM_RING
+        }
+    }
+
+    private fun readVolume(stream: Int): VolumeInfo {
+        val audio = audio!!
+        val label = when (stream) {
+            android.media.AudioManager.STREAM_VOICE_CALL -> "call"
+            android.media.AudioManager.STREAM_MUSIC -> "media + apps"
+            else -> "ringer + notifications"
+        }
+        val vibrate = if (stream == android.media.AudioManager.STREAM_RING) audio.ringerMode == android.media.AudioManager.RINGER_MODE_VIBRATE else null
+        return VolumeInfo(stream, label, audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream), vibrate)
+    }
+
+    private fun showVolumeBar(stream: Int) {
+        volume.value = readVolume(stream)
+        if (volumeBar == null) {
+            val top = if (statusBar != null) statusBarHeight() else 0
+            volumeBar = Overlay(WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START, y = top) { VolumeBarContent() }
+        }
+        keepVolumeBar()
+    }
+
+    private fun keepVolumeBar() {
+        volumeHandler.removeCallbacks(hideVolume)
+        volumeHandler.postDelayed(hideVolume, VOLUME_BAR_MS)
+    }
+
+    @Composable
+    private fun VolumeBarContent() {
+        val info by volume
+        // Slides down from the top, as Windows Phone's did.
+        val drop = remember { androidx.compose.animation.core.Animatable(-1f) }
+        LaunchedEffect(Unit) { drop.animateTo(0f, androidx.compose.animation.core.tween(160)) }
+        TesseraVolumeBar(
+            label = info.label,
+            level = info.level,
+            max = info.max,
+            vibrate = info.vibrate,
+            onTouch = { keepVolumeBar() },
+            onLevel = { level ->
+                runCatching { audio?.setStreamVolume(info.stream, level, 0) }
+                volume.value = readVolume(info.stream)
+            },
+            onVibrate = { on ->
+                runCatching {
+                    audio?.ringerMode = if (on) android.media.AudioManager.RINGER_MODE_VIBRATE else android.media.AudioManager.RINGER_MODE_NORMAL
+                }
+                volume.value = readVolume(info.stream)
+            },
+            modifier = Modifier.graphicsLayer { translationY = drop.value * size.height },
+        )
+    }
 
     // Reads Android's windows (its bars, its shade, the app in front) and arranges Tessera's to match.
     private fun refreshFromWindows() {
@@ -786,6 +882,7 @@ class NavBarService : AccessibilityService() {
         private const val TOGGLE_SETTLE_MS = 400L
         private const val UNLOCK_GRACE_MS = 1500L
         private const val ALARM_REOPEN_DELAY_MS = 700L
+        private const val VOLUME_BAR_MS = 3000L
         private const val ROTATION_SETTLE_MS = 700L
         private const val SHADE_CLOSE_TRIES = 30
         private const val SHADE_CLOSE_INTERVAL_MS = 100L

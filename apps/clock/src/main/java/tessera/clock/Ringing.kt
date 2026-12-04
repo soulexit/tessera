@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -112,13 +113,30 @@ class RingService : Service() {
         player?.release()
         handler.removeCallbacks(louder)
         // The alarm's own sound, else the one chosen in settings, else the phone's.
-        val sound = (ringing.takeIf { it.kind != AlarmScheduler.KIND_TIMER }?.let { AlarmStore(this).get(it.alarmId)?.sound }
+        // The alarm's own sound, else the one chosen in settings, else the phone's. A file that
+        // can't be played any more (deleted, or its permission gone) falls back to the phone's,
+        // so an alarm never rings silently.
+        val chosen = (ringing.takeIf { it.kind != AlarmScheduler.KIND_TIMER }?.let { AlarmStore(this).get(it.alarmId)?.sound }
             ?: ClockPrefs(this).alarmSound)
             ?.let(Uri::parse)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = runCatching {
-            MediaPlayer().apply {
+        val fallbacks = listOfNotNull(
+            chosen,
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            Settings.System.DEFAULT_ALARM_ALERT_URI,
+        ).distinct()
+        player = fallbacks.firstNotNullOfOrNull { play(it, rampSeconds) }
+        if (rampSeconds > 0) {
+            rampStartedAt = System.currentTimeMillis()
+            rampMs = rampSeconds * 1000L
+            handler.post(louder)
+        }
+    }
+
+    private fun play(sound: Uri, rampSeconds: Int): MediaPlayer? {
+        val p = MediaPlayer()
+        return runCatching {
+            p.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -132,12 +150,7 @@ class RingService : Service() {
                 if (rampSeconds > 0) setVolume(RAMP_START, RAMP_START)
                 start()
             }
-        }.getOrNull()
-        if (rampSeconds > 0) {
-            rampStartedAt = System.currentTimeMillis()
-            rampMs = rampSeconds * 1000L
-            handler.post(louder)
-        }
+        }.onFailure { p.release() }.getOrNull()
     }
 
     // Gradually louder: from quiet to full over the chosen time, a step every half second.

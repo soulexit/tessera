@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Only apps signed with Tessera's key may read the chosen start and lock photos. -->
     <permission
@@ -13,6 +14,12 @@
     <permission
         android:name="tessera.permission.CHANGE_SETTINGS"
         android:protectionLevel="signature" />
+
+    <!-- Sounds: changing Android's ringtone, notification sound and vibrate-for-calls (the user allows it once).
+         Not system-only: Android grants it per app from "modify system settings". -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Offers weather as a lock screen background only when Tessera Weather is installed. -->
     <queries>

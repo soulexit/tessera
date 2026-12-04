@@ -20,6 +20,7 @@ rootProject.name = "Tessera"
 include(":apps:launcher")
 include(":apps:calendar")
 include(":apps:clock")
+include(":apps:files")
 include(":apps:weather")
 include(":apps:messaging")
 include(":apps:people")

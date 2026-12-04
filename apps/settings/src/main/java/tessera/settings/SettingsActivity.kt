@@ -77,12 +77,13 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** The settings pages, listed on the first page as in Windows Phone's settings. */
-private enum class Category(val title: String, val summary: String) {
+internal enum class Category(val title: String, val summary: String) {
     StartTheme("start+theme", "background, accent color"),
     DateTime("date+time", "clock format"),
     LockScreen("lock screen", "Tessera's lock screen on every wake"),
     NotificationsActions("notifications+actions", "quick actions, contact photos from whatsapp"),
-    SystemBars("system bars", "status bar, action center, navigation bar"),
+    SystemBars("system bars", "status bar, action center, navigation bar, volume bar"),
+    Sounds("sounds", "volume, ringtone, notification sound, alarm tone, vibration"),
 }
 
 class SettingsActivity : ComponentActivity() {
@@ -109,6 +110,7 @@ private fun SettingsApp() {
         Category.LockScreen -> LockScreenPage()
         Category.NotificationsActions -> NotificationsActionsPage()
         Category.SystemBars -> SystemBarsPage()
+        Category.Sounds -> SoundsPage()
     }
 }
 
@@ -268,12 +270,14 @@ private fun SystemBarsPage() {
         SwitchRow("tessera system bars", enabled) { openNavBarServiceSettings(context) }
         SwitchRow("navigation bar", navBar) { store.setNavBar(it) }
         if (navBar) SwitchRow("navigation bar vibration", vibration) { store.setNavBarVibration(it) }
+        SwitchRow("volume bar", TesseraTheme.settings.volumeBar) { store.setVolumeBar(it) }
         Footnote(
             "Tessera draws its own status bar, action center and navigation bar over Android's, in every app. " +
                 "Pull the status bar down for the action center. The bars step aside when an app goes fullscreen. " +
                 "Android asks you to turn this on in its accessibility settings: choose \"Tessera system bars\" there " +
                 "and turn it on. Works best with Android's three-button navigation. " +
-                "With the navigation bar off, Android's own stays, and Tessera draws only the status bar and action center.",
+                "With the navigation bar off, Android's own stays, and Tessera draws only the status bar and action center. " +
+                "The volume bar replaces Android's volume panel when you press the volume keys.",
         )
     }
 }
@@ -439,7 +443,7 @@ private fun openNavBarServiceSettings(context: Context) {
 
 /** A Windows Phone setting: label above, "on"/"off" and the switch below. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     SectionLabel(label)
     Row(
         modifier = Modifier
@@ -461,7 +465,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 /** An accent-coloured text action, like Windows Phone's links in settings. */
 @Composable
-private fun ActionLink(label: String, onClick: () -> Unit) {
+internal fun ActionLink(label: String, onClick: () -> Unit) {
     Text(
         text = label,
         fontFamily = TesseraFontFamily,
@@ -500,13 +504,13 @@ private fun <T : Any> rememberPhotoChooser(which: String, onSaved: (T) -> Unit):
 }
 
 @Composable
-private fun rememberStore(): SettingsStore {
+internal fun rememberStore(): SettingsStore {
     val context = LocalContext.current
     return remember { SettingsStore(context) }
 }
 
 @Composable
-private fun SettingsPage(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: String, content: @Composable ColumnScope.() -> Unit) {
     TesseraPage(appTitle = "SETTINGS", title = title) {
         Column(
             modifier = Modifier
@@ -520,7 +524,7 @@ private fun SettingsPage(title: String, content: @Composable ColumnScope.() -> U
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text = text,
         fontFamily = TesseraFontFamily,
@@ -532,7 +536,7 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun Footnote(text: String) {
+internal fun Footnote(text: String) {
     Text(
         text = text,
         fontFamily = TesseraFontFamily,
@@ -544,7 +548,7 @@ private fun Footnote(text: String) {
 }
 
 @Composable
-private fun Option(label: String, selected: Boolean, example: String?, onClick: () -> Unit) {
+internal fun Option(label: String, selected: Boolean, example: String?, onClick: () -> Unit) {
     val accent = TesseraTheme.colors.accent
     Column(
         modifier = Modifier
