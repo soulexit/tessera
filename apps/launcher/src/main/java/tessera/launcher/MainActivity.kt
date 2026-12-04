@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,7 +91,8 @@ class MainActivity : ComponentActivity() {
             TesseraTheme {
                 val colors = TesseraTheme.colors
                 val context = LocalContext.current
-                var locked by remember { mutableStateOf(true) }
+                // Kept by the app, not this screen, so Android recreating the screen doesn't lock again.
+                val locked by LauncherLock.locked.collectAsState()
                 val notificationState by NotificationStore.notifications.collectAsState()
 
                 val scope = rememberCoroutineScope()
@@ -115,16 +117,21 @@ class MainActivity : ComponentActivity() {
                 var editingTileId by remember { mutableStateOf<String?>(null) }
                 BackHandler(enabled = editingTileId != null) { editingTileId = null }
                 var nextEventText by remember { mutableStateOf<String?>(null) }
+                var missedCalls by remember { mutableStateOf<MissedCalls?>(null) }
                 var today by remember { mutableStateOf(LocalDate.now()) }
+                val use24Hour by rememberUpdatedState(TesseraTheme.settings.use24Hour(context))
 
-                // The launcher reads the calendar itself for the Calendar tile, so it asks on its own.
-                val calendarPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
+                // The launcher reads the calendar and call log itself for the Calendar and Phone tiles,
+                // so it asks for them on its own.
+                val tilePermissions = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions(),
                 ) {}
                 LaunchedEffect(Unit) {
-                    if (!CalendarTileSource.canRead(context)) {
-                        calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                    val missing = buildList {
+                        if (!CalendarTileSource.canRead(context)) add(Manifest.permission.READ_CALENDAR)
+                        if (!CallLogTileSource.canRead(context)) add(Manifest.permission.READ_CALL_LOG)
                     }
+                    if (missing.isNotEmpty()) tilePermissions.launch(missing.toTypedArray())
                 }
 
                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -133,6 +140,7 @@ class MainActivity : ComponentActivity() {
                         while (true) {
                             today = LocalDate.now()
                             nextEventText = withContext(Dispatchers.IO) { CalendarTileSource.nextEventText(context) }
+                            missedCalls = withContext(Dispatchers.IO) { CallLogTileSource.missedCalls(context, use24Hour) }
                             delay(60_000)
                         }
                     }
@@ -140,9 +148,8 @@ class MainActivity : ComponentActivity() {
 
                 val demoTiles = remember {
                     listOf(
-                        TileData("phone", "Phone", TileSize.Medium, TesseraIcons.Phone, badge = 3,
-                            liveContent = "2 missed calls\nMom — 14:30\nWork — 11:15",
-                            packageName = "com.android.dialer"),
+                        TileData("phone", "Phone", TileSize.Medium, TesseraIcons.Phone,
+                            packageName = CallLogTileSource.dialerPackage(context)),
                         TileData("people", "People", TileSize.Medium, TesseraIcons.People,
                             packageName = "tessera.people"),
                         TileData("messaging", "Messaging", TileSize.Wide, TesseraIcons.Messaging,
@@ -175,7 +182,7 @@ class MainActivity : ComponentActivity() {
                     demoTiles.filterNot { layoutStore.isRemoved(it.id) }.mapNotNull { it.packageName }.toSet()
                 }
 
-                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, today) {
+                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today) {
                     val pinnedPackages = pinnedStore.getPinnedPackages()
                     val pinnedTiles = pinnedPackages.mapNotNull { pkg ->
                         if (pkg in demoPackages) return@mapNotNull null
@@ -199,6 +206,12 @@ class MainActivity : ComponentActivity() {
                                     .getDisplayName(TextStyle.FULL, Locale.getDefault())
                                     .lowercase(Locale.getDefault()),
                             )
+                        }
+                        if (tile.id == "phone") {
+                            // Missed calls from the call log; without access, fall back to the phone app's notifications.
+                            missedCalls?.let { calls ->
+                                return@map tile.copy(badge = calls.count, liveContent = calls.text)
+                            }
                         }
                         val pkg = tile.packageName ?: return@map tile
                         val notif = notificationState[pkg] ?: return@map tile
@@ -326,7 +339,7 @@ class MainActivity : ComponentActivity() {
 
                     if (locked) {
                         LockScreen(
-                            onUnlock = { locked = false },
+                            onUnlock = { LauncherLock.locked.value = false },
                             missedCalls = lockCounts.calls,
                             messages = lockCounts.messages,
                             emails = lockCounts.emails,

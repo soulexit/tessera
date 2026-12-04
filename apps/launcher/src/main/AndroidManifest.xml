@@ -12,6 +12,8 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Missed calls on the Phone tile. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- The navigation bar's key-press vibration. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Status bar: Wi-Fi signal strength. -->
