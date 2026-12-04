@@ -14,7 +14,7 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 | `tessera-weather` | `WeatherScene` (animated skies), `Forecast`, `OpenMeteo` (forecast and place search, no key), `SharedWeather` (the Weather app's forecast for the launcher's tile and lock screen) |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
-| `apps/*` | Reference apps: launcher, calculator, calendar, clock (Clock & Alarms), files, gallery, messaging, people, phone, settings, weather. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar, volume bar and lock screen over Android's (no root) |
+| `apps/*` | Reference apps: launcher, calculator, calendar, camera (Lumia Camera on CameraX: pro dials, silent shutter), clock (Clock & Alarms), files, gallery, messaging, people, phone, settings, weather. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar, volume bar and lock screen over Android's (no root) |
 
 ## Build
 
