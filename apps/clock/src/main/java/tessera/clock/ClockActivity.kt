@@ -34,6 +34,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +78,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 /** Clock & Alarms: Windows Phone 8.1's alarms, with Windows 10 Mobile's timer and stopwatch. */
@@ -104,22 +108,48 @@ private fun ClockApp() {
     var revision by remember { mutableIntStateOf(0) }
     BackHandler(enabled = editing != null) { editing = null }
 
+    // While an alarm rings, opening the app goes to its ringing page.
+    val ringing by RingService.ringing.collectAsState()
+    LaunchedEffect(ringing != null) {
+        if (ringing != null) context.startActivity(Intent(context, RingActivity::class.java))
+    }
+    // Ringing turns a one-time alarm off, and the timer's notification can pause or reset it:
+    // read everything again whenever the app comes back, and when a ring ends.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var resumed by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) resumed++ }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumed, ringing) { revision++ }
+
+    // Kept above the full-screen pages, so closing one returns to the same pivot page.
+    val pivot = rememberTesseraPivotState(4)
+
     editing?.let { id ->
         AlarmEditor(id, onDone = { editing = null; revision++ })
         return
     }
 
-    val pivot = rememberTesseraPivotState(3)
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = picking != null) { picking = null }
+    picking?.let { name ->
+        ClockSettingPicker(ClockSetting.valueOf(name), APP_TITLE, onDone = { picking = null; revision++ })
+        return
+    }
+
     val timer = remember { TimerStore(context) }
     val stopwatch = remember { StopwatchStore(context) }
     // Bumped by the app bar buttons, so the pages read their stores again.
     var timerRevision by remember { mutableIntStateOf(0) }
     var stopwatchRevision by remember { mutableIntStateOf(0) }
     var timerChoice by remember { mutableLongStateOf(timer.durationMs()) }
+    LaunchedEffect(revision) { timerRevision++; stopwatchRevision++ }
 
     TesseraPivot(
         appTitle = APP_TITLE,
-        titles = listOf("alarms", "timer", "stopwatch"),
+        titles = listOf("alarms", "timer", "stopwatch", "settings"),
         state = pivot,
         header = { ClockHeader() },
         appBar = {
@@ -136,6 +166,7 @@ private fun ClockApp() {
                     }
                     TesseraAppBarButton(TesseraIcons.Reset, "reset") { timer.reset(); timerRevision++ }
                 }
+                3 -> Unit
                 else -> {
                     stopwatchRevision.let { }
                     if (stopwatch.runningSince() != null) {
@@ -152,7 +183,8 @@ private fun ClockApp() {
         when (page) {
             0 -> AlarmsPage(revision, onEdit = { editing = it }, onChanged = { revision++ })
             1 -> TimerPage(timer, timerRevision, onChoose = { timerChoice = it })
-            else -> StopwatchPage(stopwatch, stopwatchRevision)
+            2 -> StopwatchPage(stopwatch, stopwatchRevision)
+            else -> ClockSettingsPage(revision, onPick = { picking = it.name })
         }
     }
 }
@@ -226,7 +258,7 @@ private fun AlarmsPage(revision: Int, onEdit: (Int) -> Unit, onChanged: () -> Un
                             color = if (on) TesseraTheme.colors.textPrimary else TesseraTheme.colors.textTertiary,
                         )
                         Text(
-                            text = listOf(alarm.name.ifBlank { "alarm" }, daysText(alarm.days)).joinToString(" · "),
+                            text = listOf(alarm.name.ifBlank { "alarm" }, daysText(context, alarm.days)).joinToString(" · "),
                             fontFamily = TesseraFontFamily,
                             fontSize = 15.sp,
                             color = if (on) TesseraTheme.colors.textSecondary else TesseraTheme.colors.textTertiary,
@@ -358,7 +390,7 @@ private fun LapText(text: String, modifier: Modifier, color: androidx.compose.ui
 private fun AlarmEditor(id: Int, onDone: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AlarmStore(context) }
-    val original = remember { store.get(id) ?: Alarm(AlarmStore.NEW, LocalTime.of(7, 0)) }
+    val original = remember { store.get(id) ?: Alarm(AlarmStore.NEW, LocalTime.now().withSecond(0).withNano(0), snoozeMinutes = ClockPrefs(context).snoozeMinutes) }
     var alarm by remember { mutableStateOf(original) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = picking != null) { picking = null }
@@ -431,7 +463,7 @@ private fun AlarmEditor(id: Int, onDone: () -> Unit) {
             Label("repeats")
             DayPicker(alarm.days) { alarm = alarm.copy(days = it) }
             Text(
-                text = daysText(alarm.days),
+                text = daysText(context, alarm.days),
                 fontFamily = TesseraFontFamily,
                 fontSize = 15.sp,
                 color = TesseraTheme.colors.textSecondary,
@@ -449,7 +481,8 @@ private fun AlarmEditor(id: Int, onDone: () -> Unit) {
 // Seven squares, one per day, in the order the user's region starts its week; accent when chosen.
 @Composable
 private fun DayPicker(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
-    val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val context = LocalContext.current
+    val first = ClockPrefs(context).firstDayOfWeek()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         (0L until 7L).map { first.plus(it) }.forEach { day ->
             val on = day in days
@@ -485,7 +518,7 @@ private fun ColumnScope.Label(text: String) {
 
 // The phone's alarm sounds, as (name, uri); "" is the default.
 @Composable
-private fun produceSounds(context: Context) = androidx.compose.runtime.produceState(listOf("default" to "")) {
+internal fun produceSounds(context: Context) = androidx.compose.runtime.produceState(listOf("default" to "")) {
     value = withContext(Dispatchers.IO) {
         val manager = RingtoneManager(context).apply { setType(RingtoneManager.TYPE_ALARM) }
         val list = mutableListOf("default" to "")
@@ -501,7 +534,7 @@ private fun produceSounds(context: Context) = androidx.compose.runtime.produceSt
 }
 
 /** "once", "every day", "weekdays", "weekends", or short day names. */
-private fun daysText(days: Set<DayOfWeek>): String {
+private fun daysText(context: Context, days: Set<DayOfWeek>): String {
     val weekend = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
     return when {
         days.isEmpty() -> "once"
@@ -509,7 +542,7 @@ private fun daysText(days: Set<DayOfWeek>): String {
         days == DayOfWeek.entries.toSet() - weekend -> "weekdays"
         days == weekend -> "weekends"
         else -> {
-            val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+            val first = ClockPrefs(context).firstDayOfWeek()
             (0L until 7L).map { first.plus(it) }.filter { it in days }
                 .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase(Locale.getDefault()) }
         }

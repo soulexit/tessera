@@ -24,12 +24,14 @@ class TimerStore(private val context: Context) {
         val endsAt = System.currentTimeMillis() + durationMs
         prefs.edit().putLong("duration", durationMs).putLong("ends_at", endsAt).remove("paused_left").apply()
         AlarmScheduler.setTimer(context, endsAt)
+        TimerNotification.update(context, this)
     }
 
     fun pause() {
         val left = (endsAt() ?: return) - System.currentTimeMillis()
         prefs.edit().remove("ends_at").putLong("paused_left", left.coerceAtLeast(1)).apply()
         AlarmScheduler.cancelTimer(context)
+        TimerNotification.update(context, this)
     }
 
     fun resume() {
@@ -37,16 +39,19 @@ class TimerStore(private val context: Context) {
         val endsAt = System.currentTimeMillis() + left
         prefs.edit().putLong("ends_at", endsAt).remove("paused_left").apply()
         AlarmScheduler.setTimer(context, endsAt)
+        TimerNotification.update(context, this)
     }
 
     fun reset() {
         prefs.edit().remove("ends_at").remove("paused_left").apply()
         AlarmScheduler.cancelTimer(context)
+        TimerNotification.update(context, this)
     }
 
     /** Called when it rings. */
     fun finished() {
         prefs.edit().remove("ends_at").remove("paused_left").apply()
+        TimerNotification.update(context, this)
     }
 }
 

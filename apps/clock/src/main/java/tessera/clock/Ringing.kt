@@ -58,14 +58,16 @@ class AlarmReceiver : BroadcastReceiver() {
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AlarmScheduler.scheduleAll(context)
-        TimerStore(context).endsAt()?.let { AlarmScheduler.setTimer(context, it) }
+        val timer = TimerStore(context)
+        timer.endsAt()?.let { AlarmScheduler.setTimer(context, it) }
+        TimerNotification.update(context, timer)
     }
 }
 
 /**
  * Plays the alarm (as an alarm, so it's heard in silent mode and Tessera's lock screen steps aside),
  * vibrates, and shows a notification whose full-screen page is [RingActivity]. Stops by itself
- * after [GIVE_UP_MS], as a phone alarm does.
+ * after the time chosen in settings, as a phone alarm does.
  */
 class RingService : Service() {
     private var player: MediaPlayer? = null
@@ -96,19 +98,22 @@ class RingService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-        playSound(ringing)
-        vibrator()?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 600), 0))
+        val prefs = ClockPrefs(this)
+        playSound(ringing, prefs.rampSeconds)
+        if (prefs.vibrate) vibrator()?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 600), 0))
         // Open the ringing page straight away when Android allows it; otherwise the full-screen
         // notification does (always, when the phone is locked).
         runCatching { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         handler.removeCallbacks(giveUp)
-        handler.postDelayed(giveUp, GIVE_UP_MS)
+        handler.postDelayed(giveUp, prefs.silenceAfterMinutes * 60_000L)
     }
 
-    private fun playSound(ringing: Ringing) {
+    private fun playSound(ringing: Ringing, rampSeconds: Int) {
         player?.release()
-        val sound = ringing.takeIf { it.kind != AlarmScheduler.KIND_TIMER }
-            ?.let { AlarmStore(this).get(it.alarmId)?.sound }
+        handler.removeCallbacks(louder)
+        // The alarm's own sound, else the one chosen in settings, else the phone's.
+        val sound = (ringing.takeIf { it.kind != AlarmScheduler.KIND_TIMER }?.let { AlarmStore(this).get(it.alarmId)?.sound }
+            ?: ClockPrefs(this).alarmSound)
             ?.let(Uri::parse)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
@@ -124,13 +129,33 @@ class RingService : Service() {
                 isLooping = true
                 setWakeMode(this@RingService, PowerManager.PARTIAL_WAKE_LOCK)
                 prepare()
+                if (rampSeconds > 0) setVolume(RAMP_START, RAMP_START)
                 start()
             }
         }.getOrNull()
+        if (rampSeconds > 0) {
+            rampStartedAt = System.currentTimeMillis()
+            rampMs = rampSeconds * 1000L
+            handler.post(louder)
+        }
+    }
+
+    // Gradually louder: from quiet to full over the chosen time, a step every half second.
+    private var rampStartedAt = 0L
+    private var rampMs = 0L
+    private val louder = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            val f = ((System.currentTimeMillis() - rampStartedAt).toFloat() / rampMs).coerceIn(0f, 1f)
+            val v = RAMP_START + (1f - RAMP_START) * f
+            runCatching { p.setVolume(v, v) }
+            if (f < 1f) handler.postDelayed(this, 500)
+        }
     }
 
     private fun stopRinging() {
         handler.removeCallbacks(giveUp)
+        handler.removeCallbacks(louder)
         player?.release()
         player = null
         vibrator()?.cancel()
@@ -141,6 +166,7 @@ class RingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(giveUp)
+        handler.removeCallbacks(louder)
         player?.release()
         vibrator()?.cancel()
         _ringing.value = null
@@ -186,7 +212,7 @@ class RingService : Service() {
         const val ACTION_DISMISS = "tessera.clock.DISMISS"
         private const val CHANNEL = "alarms"
         private const val NOTIFICATION_ID = 1
-        private const val GIVE_UP_MS = 10 * 60 * 1000L
+        private const val RAMP_START = 0.08f
 
         private val _ringing = MutableStateFlow<Ringing?>(null)
 

@@ -139,6 +139,9 @@ class NavBarService : AccessibilityService() {
                     // the user is through, so ours steps aside too. With no secure lock, Android
                     // reports this as soon as the screen turns on, so then ours stays.
                     if (keyguard?.isDeviceSecure == true && !LockPin.isSet(context)) hideLockScreen()
+                    // Unlocking can bring another app (or the old home screen) over a ringing alarm;
+                    // put its page back once the unlock has settled.
+                    android.os.Handler(mainLooper).postDelayed({ reopenRingingAlarm() }, ALARM_REOPEN_DELAY_MS)
                 }
                 Intent.ACTION_SCREEN_OFF -> if (TesseraSettings.read(context).lockScreen) showLockScreen()
             }
@@ -352,6 +355,27 @@ class NavBarService : AccessibilityService() {
         ) return true
         return audio.activePlaybackConfigurations.any {
             it.audioAttributes.usage == android.media.AudioAttributes.USAGE_ALARM
+        }
+    }
+
+    /**
+     * While an alarm sounds, opens its ringing page again (the alarm notification's full-screen
+     * page). The clock app can't do this itself from the background; this service may.
+     */
+    private fun reopenRingingAlarm() {
+        if (!callOrAlarm()) return
+        val alarm = runCatching { NotificationStore.service?.activeNotifications }.getOrNull().orEmpty()
+            .filter { it.notification.category == Notification.CATEGORY_ALARM && it.isOngoing }
+            .maxByOrNull { it.postTime } ?: return
+        val page = alarm.notification.fullScreenIntent ?: alarm.notification.contentIntent ?: return
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                val options = android.app.ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                page.send(this, 0, null, null, null, null, options.toBundle())
+            } else {
+                page.send()
+            }
         }
     }
 
@@ -741,6 +765,7 @@ class NavBarService : AccessibilityService() {
         // Switches like Bluetooth take a moment to report their new state.
         private const val TOGGLE_SETTLE_MS = 400L
         private const val UNLOCK_GRACE_MS = 1500L
+        private const val ALARM_REOPEN_DELAY_MS = 700L
         private const val ROTATION_SETTLE_MS = 700L
         private const val SHADE_CLOSE_TRIES = 30
         private const val SHADE_CLOSE_INTERVAL_MS = 100L
