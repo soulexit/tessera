@@ -103,6 +103,23 @@ class TileRenders {
         }
     }
 
+    @Test
+    fun weatherTiles() {
+        tessera.render("tile-weather") {
+            TileGrid(tiles = listOf(
+                TileData("w-medium", "Weather", TileSize.Medium, frontTitle = "9°",
+                    frontIcon = TesseraIcons.WeatherPartlyDay, animation = TileAnimation.None),
+                TileData("w-medium2", "Weather", TileSize.Medium, frontTitle = "-16°", frontIcon = TesseraIcons.WeatherThunder, animation = TileAnimation.None),
+                TileData("w-small", "Weather", TileSize.Small, frontTitle = "9°", frontIcon = TesseraIcons.WeatherMoon, animation = TileAnimation.None),
+                TileData("w-small2", "Weather", TileSize.Small, frontTitle = "-12°", frontIcon = TesseraIcons.WeatherSnow, animation = TileAnimation.None),
+                TileData("w-wide", "Weather", TileSize.Wide, frontTitle = "9°", frontSubtitle = "rain · 16° / 7°",
+                    frontIcon = TesseraIcons.WeatherRain, animation = TileAnimation.None),
+                TileData("w-large", "Weather", TileSize.Large, frontTitle = "24°", frontSubtitle = "sunny · 28° / 17°",
+                    frontIcon = TesseraIcons.WeatherSunny, animation = TileAnimation.None),
+            ))
+        }
+    }
+
     // Coloured squares with a number stand in for photos.
     private fun samplePictures(): List<ImageBitmap> = listOf(0xFF2B5876, 0xFFE76F51, 0xFF2A9D8F, 0xFFE9C46A, 0xFF8E44AD, 0xFF264653)
         .mapIndexed { i, color ->

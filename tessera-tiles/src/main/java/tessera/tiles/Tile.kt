@@ -244,7 +244,15 @@ private fun TileFront(
             val fitted = with(LocalDensity.current) {
                 ((cellSize * data.size.columns - 6.dp - 16.dp) / (data.frontTitle.length * 0.56f)).toSp()
             }
-            val titleSize = if (fitted.value < fullTitleSize.value) fitted else fullTitleSize
+            // A front icon sits above the number on small and medium tiles, so the number is smaller there.
+            val withIcon = data.frontIcon != 0 && data.badge == 0
+            val iconAbove = withIcon && (small || data.size == TileSize.Medium)
+            val cap = when {
+                !iconAbove -> fullTitleSize
+                small -> 22.sp
+                else -> 46.sp * k
+            }
+            val titleSize = listOf(fitted, fullTitleSize, cap).minBy { it.value }
             val subtitleSize = if (small) 12.sp else 18.sp * k
             // Both sit just above the label (small tiles have none), positioned independently
             // so the big number can't squeeze the subtitle out of the tile.
@@ -267,6 +275,23 @@ private fun TileFront(
                     // The line box is taller than the digits; let its empty top overflow the tile.
                     .wrapContentHeight(align = Alignment.Bottom, unbounded = true),
             )
+            if (withIcon) {
+                val frontIconSize = when (data.size) {
+                    TileSize.Small -> 20.dp
+                    TileSize.Medium -> 30.dp
+                    TileSize.Wide -> 40.dp
+                    TileSize.Large -> 64.dp
+                } * (cellSize / REFERENCE_CELL)
+                Icon(
+                    painter = painterResource(data.frontIcon),
+                    contentDescription = null,
+                    tint = colors.textOnAccent,
+                    modifier = Modifier
+                        .align(if (iconAbove) Alignment.TopStart else Alignment.TopEnd)
+                        .padding(if (small) 6.dp else 10.dp)
+                        .size(frontIconSize),
+                )
+            }
             if (data.frontSubtitle != null) {
                 Text(
                     text = data.frontSubtitle,

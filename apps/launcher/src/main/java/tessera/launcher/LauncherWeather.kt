@@ -69,14 +69,16 @@ object LauncherWeather {
         val sky = now.kind.label(now.isDay)
         val today = f.today
         val highLow = today?.let { "${degrees(it.high)} / ${degrees(it.low)}" }
+        val glyph = now.kind.icon(now.isDay)
         return when (tile.size) {
-            TileSize.Small -> tile.copy(frontTitle = degrees(now.temperature), iconDrawable = null)
+            TileSize.Small -> tile.copy(frontTitle = degrees(now.temperature), iconDrawable = null, frontIcon = glyph)
             TileSize.Medium -> tile.copy(
                 frontTitle = degrees(now.temperature),
-                frontSubtitle = sky,
-                liveContent = listOfNotNull(f.place.name.lowercase(locale), highLow, today?.takeIf { it.rainChance > 0 }?.let { "${it.rainChance}% rain" })
+                // The glyph shows the sky on the front; the words go on the back.
+                liveContent = listOfNotNull(sky, f.place.name.lowercase(locale), highLow, today?.takeIf { it.rainChance > 0 }?.let { "${it.rainChance}% rain" })
                     .joinToString("\n"),
                 iconDrawable = null,
+                frontIcon = glyph,
             )
             TileSize.Wide -> tile.copy(
                 frontTitle = degrees(now.temperature),
@@ -84,6 +86,7 @@ object LauncherWeather {
                 liveContent = f.hoursFrom(LocalDateTime.now()).drop(1).filterIndexed { i, _ -> i % 2 == 0 }.take(4)
                     .joinToString("\n") { "${it.time.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h a")).lowercase(locale)}  ${degrees(it.temperature)} ${it.kind.label(it.isDay)}" },
                 iconDrawable = null,
+                frontIcon = glyph,
             )
             TileSize.Large -> tile.copy(
                 frontTitle = degrees(now.temperature),
@@ -93,6 +96,7 @@ object LauncherWeather {
                     "$name  ${degrees(d.high)} / ${degrees(d.low)}  ${d.kind.label(true)}"
                 },
                 iconDrawable = null,
+                frontIcon = glyph,
             )
         }
     }

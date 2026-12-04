@@ -127,10 +127,24 @@ private fun WeatherApp(store: WeatherStore) {
         }
     }
 
-    // Asks for location once; without it, places can still be added by name.
-    val locationAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh(force = true) }
+    // Asks for location once; without it, places can still be added by name. Then, once, whether
+    // to follow the phone in the background too (Android asks that separately).
+    var askBackground by remember { mutableStateOf(false) }
+    fun offerBackground() {
+        if (store.useLocation && store.canUseLocation() && !store.canLocateInBackground() && !store.askedBackground) askBackground = true
+    }
+    val backgroundAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val locationAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refresh(force = true)
+        if (granted) offerBackground()
+    }
     LaunchedEffect(Unit) {
-        if (store.useLocation && !store.canUseLocation()) locationAsk.launch(Manifest.permission.ACCESS_COARSE_LOCATION) else refresh(force = false)
+        if (store.useLocation && !store.canUseLocation()) {
+            locationAsk.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            refresh(force = false)
+            offerBackground()
+        }
     }
     // Back from another app after a while: fetch again if it's old.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -204,7 +218,22 @@ private fun WeatherApp(store: WeatherStore) {
                 }
             }
         }
-        LockScreenQuestion(store)
+        if (askBackground) {
+            TesseraMessageBox(
+                title = "location",
+                message = "Keep the weather where you are up to date even when Weather is closed? The tile and the lock screen then follow you when you travel. Android will ask you to allow location all the time.",
+                confirmLabel = "allow",
+                cancelLabel = "not now",
+                onConfirm = {
+                    store.askedBackground = true
+                    askBackground = false
+                    backgroundAsk.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                },
+                onCancel = { store.askedBackground = true; askBackground = false },
+            )
+        } else {
+            LockScreenQuestion(store)
+        }
     }
 }
 

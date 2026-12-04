@@ -59,6 +59,10 @@ class WeatherStore(context: Context) {
         get() = prefs.getInt("starts", 0)
         set(value) = prefs.edit().putInt("starts", value).apply()
 
+    var askedBackground: Boolean
+        get() = prefs.getBoolean("asked_background", false)
+        set(value) = prefs.edit().putBoolean("asked_background", value).apply()
+
     var askedLockScreen: Boolean
         get() = prefs.getBoolean("asked_lock", false)
         set(value) = prefs.edit().putBoolean("asked_lock", value).apply()

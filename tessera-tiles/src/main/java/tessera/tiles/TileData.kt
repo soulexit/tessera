@@ -18,6 +18,8 @@ data class TileData(
     // When set, the front shows this big text (with frontSubtitle under it) instead of the icon.
     val frontTitle: String? = null,
     val frontSubtitle: String? = null,
+    /** A glyph in the front's top corner next to [frontTitle], e.g. the weather's (not with a badge). */
+    @DrawableRes val frontIcon: Int = 0,
     val animation: TileAnimation = TileAnimation.Flip,
     /**
      * Whether the start photo shows through this tile (with a [TileBackdrop] that's [TileBackdrop.throughTiles]):
