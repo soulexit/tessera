@@ -4,6 +4,7 @@ import android.app.Notification
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -79,7 +80,9 @@ import tessera.core.NotificationPanelState
 import tessera.core.StatusBarCutout
 import tessera.core.StatusBarState
 import tessera.core.TesseraNavBar
+import tessera.core.TesseraNowPlaying
 import tessera.core.TesseraVolumeBar
+import tessera.core.TesseraVolumeLevel
 import androidx.compose.ui.graphics.graphicsLayer
 import tessera.core.TesseraStatusBar
 import tessera.core.TesseraTheme
@@ -210,11 +213,18 @@ class NavBarService : AccessibilityService() {
 
     private var volumeBarOn = true
     private var volumeBar: Overlay? = null
-    private val volume = androidx.compose.runtime.mutableStateOf(VolumeInfo(android.media.AudioManager.STREAM_RING, "", 0, 1, null))
+    /** The stream the keys change, shown first; the other volumes unroll below it. */
+    private var volumePrimary = android.media.AudioManager.STREAM_RING
+    /** Bumped whenever a volume changes, so the bar reads them again. */
+    private val volumeTick = androidx.compose.runtime.mutableIntStateOf(0)
+    private val volumeExpanded = androidx.compose.runtime.mutableStateOf(false)
     private val volumeHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val hideVolume = Runnable { volumeBar?.remove(); volumeBar = null }
-
-    private data class VolumeInfo(val stream: Int, val label: String, val level: Int, val max: Int, val vibrate: Boolean?)
+    private val hideVolume = Runnable {
+        volumeBar?.remove()
+        volumeBar = null
+        volumeExpanded.value = false
+        detachMedia()
+    }
 
     override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
         val raise = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
@@ -247,19 +257,37 @@ class NavBarService : AccessibilityService() {
         }
     }
 
-    private fun readVolume(stream: Int): VolumeInfo {
+    private fun volumeLabel(stream: Int) = when (stream) {
+        android.media.AudioManager.STREAM_VOICE_CALL -> "call"
+        android.media.AudioManager.STREAM_MUSIC -> "media + apps"
+        else -> "ringer + notifications"
+    }
+
+    private fun volumeLevel(stream: Int): TesseraVolumeLevel {
         val audio = audio!!
-        val label = when (stream) {
-            android.media.AudioManager.STREAM_VOICE_CALL -> "call"
-            android.media.AudioManager.STREAM_MUSIC -> "media + apps"
-            else -> "ringer + notifications"
-        }
-        val vibrate = if (stream == android.media.AudioManager.STREAM_RING) audio.ringerMode == android.media.AudioManager.RINGER_MODE_VIBRATE else null
-        return VolumeInfo(stream, label, audio.getStreamVolume(stream), audio.getStreamMaxVolume(stream), vibrate)
+        val ring = stream == android.media.AudioManager.STREAM_RING
+        return TesseraVolumeLevel(
+            label = volumeLabel(stream),
+            level = audio.getStreamVolume(stream),
+            max = audio.getStreamMaxVolume(stream),
+            onLevel = { level ->
+                runCatching { audio.setStreamVolume(stream, level, 0) }
+                volumeTick.intValue++
+            },
+            vibrate = if (ring) audio.ringerMode == android.media.AudioManager.RINGER_MODE_VIBRATE else null,
+            onVibrate = { on ->
+                runCatching {
+                    audio.ringerMode = if (on) android.media.AudioManager.RINGER_MODE_VIBRATE else android.media.AudioManager.RINGER_MODE_NORMAL
+                }
+                volumeTick.intValue++
+            },
+        )
     }
 
     private fun showVolumeBar(stream: Int) {
-        volume.value = readVolume(stream)
+        volumePrimary = stream
+        volumeTick.intValue++
+        attachMedia()
         if (volumeBar == null) {
             val top = if (statusBar != null) statusBarHeight() else 0
             volumeBar = Overlay(WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START, y = top) { VolumeBarContent() }
@@ -274,27 +302,90 @@ class NavBarService : AccessibilityService() {
 
     @Composable
     private fun VolumeBarContent() {
-        val info by volume
+        volumeTick.intValue
+        val primary = volumePrimary
+        // The keys' volume first, then ringer and media (whichever aren't first).
+        val streams = listOf(primary) + listOf(android.media.AudioManager.STREAM_RING, android.media.AudioManager.STREAM_MUSIC).filter { it != primary }
+        val levels = streams.map(::volumeLevel)
         // Slides down from the top, as Windows Phone's did.
         val drop = remember { androidx.compose.animation.core.Animatable(-1f) }
         LaunchedEffect(Unit) { drop.animateTo(0f, androidx.compose.animation.core.tween(160)) }
         TesseraVolumeBar(
-            label = info.label,
-            level = info.level,
-            max = info.max,
-            vibrate = info.vibrate,
+            levels = levels,
+            expanded = volumeExpanded.value,
+            onExpand = { volumeExpanded.value = it },
+            nowPlaying = nowPlaying.value,
+            onPrevious = { mediaController?.transportControls?.skipToPrevious() },
+            onPlayPause = {
+                val controls = mediaController?.transportControls
+                if (nowPlaying.value?.playing == true) controls?.pause() else controls?.play()
+            },
+            onNext = { mediaController?.transportControls?.skipToNext() },
             onTouch = { keepVolumeBar() },
-            onLevel = { level ->
-                runCatching { audio?.setStreamVolume(info.stream, level, 0) }
-                volume.value = readVolume(info.stream)
-            },
-            onVibrate = { on ->
-                runCatching {
-                    audio?.ringerMode = if (on) android.media.AudioManager.RINGER_MODE_VIBRATE else android.media.AudioManager.RINGER_MODE_NORMAL
-                }
-                volume.value = readVolume(info.stream)
-            },
             modifier = Modifier.graphicsLayer { translationY = drop.value * size.height },
+        )
+    }
+
+    // --- What's playing, for the volume bar's media row (read through the notification listener's access). ---
+
+    private val nowPlaying = androidx.compose.runtime.mutableStateOf<TesseraNowPlaying?>(null)
+    private var mediaController: android.media.session.MediaController? = null
+    private var artSource: android.graphics.Bitmap? = null
+    private var artwork: androidx.compose.ui.graphics.ImageBitmap? = null
+
+    private val mediaCallback = object : android.media.session.MediaController.Callback() {
+        override fun onMetadataChanged(metadata: android.media.MediaMetadata?) = readMedia()
+        override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) = readMedia()
+        override fun onSessionDestroyed() = detachMedia()
+    }
+
+    // The session that's playing, else the latest one with something loaded.
+    private fun attachMedia() {
+        val manager = getSystemService(android.media.session.MediaSessionManager::class.java)
+        val sessions = runCatching {
+            manager?.getActiveSessions(ComponentName(this, TesseraNotificationService::class.java))
+        }.getOrNull().orEmpty()
+        val pick = sessions.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+            ?: sessions.firstOrNull { it.metadata != null }
+        if (pick?.sessionToken != mediaController?.sessionToken) {
+            mediaController?.unregisterCallback(mediaCallback)
+            mediaController = pick
+            pick?.registerCallback(mediaCallback, volumeHandler)
+        }
+        readMedia()
+    }
+
+    private fun detachMedia() {
+        mediaController?.unregisterCallback(mediaCallback)
+        mediaController = null
+        nowPlaying.value = null
+        artSource = null
+        artwork = null
+    }
+
+    private fun readMedia() {
+        val controller = mediaController
+        val m = controller?.metadata
+        val title = m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
+            ?: m?.getString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        if (m == null || title.isNullOrBlank()) {
+            nowPlaying.value = null
+            return
+        }
+        val art = m.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+            ?: m.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: m.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        // Scaled down once per picture, not on every state change.
+        if (art !== artSource) {
+            artSource = art
+            artwork = art?.let { runCatching { android.media.ThumbnailUtils.extractThumbnail(it, ART_PX, ART_PX).asImageBitmap() }.getOrNull() }
+        }
+        nowPlaying.value = TesseraNowPlaying(
+            title = title,
+            artist = m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+                ?: m.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+            artwork = artwork,
+            playing = controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING,
         )
     }
 
@@ -883,6 +974,7 @@ class NavBarService : AccessibilityService() {
         private const val UNLOCK_GRACE_MS = 1500L
         private const val ALARM_REOPEN_DELAY_MS = 700L
         private const val VOLUME_BAR_MS = 3000L
+        private const val ART_PX = 144
         private const val ROTATION_SETTLE_MS = 700L
         private const val SHADE_CLOSE_TRIES = 30
         private const val SHADE_CLOSE_INTERVAL_MS = 100L

@@ -1,5 +1,13 @@
 package tessera.core
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,38 +34,107 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** One volume in a [TesseraVolumeBar]: what it is ([label]), [level] out of [max], and an optional vibrate toggle. */
+data class TesseraVolumeLevel(
+    val label: String,
+    val level: Int,
+    val max: Int,
+    val onLevel: (Int) -> Unit,
+    /** Null: no vibrate toggle on this row. */
+    val vibrate: Boolean? = null,
+    val onVibrate: (Boolean) -> Unit = {},
+)
+
+/** What's playing, for the volume bar's media row. */
+data class TesseraNowPlaying(
+    val title: String,
+    val artist: String? = null,
+    val artwork: ImageBitmap? = null,
+    val playing: Boolean = false,
+)
+
 /**
- * Windows Phone's volume bar: a strip across the top with what the keys change ([label], e.g.
- * "ringer + notifications"), the [level] out of [max] as a number and a flat bar (tap or drag it),
- * and, when [vibrate] isn't null, a round vibrate toggle. [onTouch] runs on any touch, to keep it
- * on screen while it's used.
+ * Windows Phone's volume bar: a strip across the top. The first of [levels] is what the keys
+ * change; the expand glyph unrolls the others (e.g. media + apps under ringer + notifications).
+ * With [nowPlaying], a row with the artwork, title and media controls follows. [onTouch] runs on
+ * any touch, to keep it on screen while it's used.
  */
 @Composable
 fun TesseraVolumeBar(
-    label: String,
-    level: Int,
-    max: Int,
-    onLevel: (Int) -> Unit,
+    levels: List<TesseraVolumeLevel>,
     modifier: Modifier = Modifier,
-    vibrate: Boolean? = null,
-    onVibrate: (Boolean) -> Unit = {},
+    expanded: Boolean = false,
+    onExpand: (Boolean) -> Unit = {},
+    nowPlaying: TesseraNowPlaying? = null,
+    onPrevious: () -> Unit = {},
+    onPlayPause: () -> Unit = {},
+    onNext: () -> Unit = {},
     onTouch: () -> Unit = {},
 ) {
     val colors = TesseraTheme.colors
-    val muted = level == 0
-    Row(
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(180), label = "expand")
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.chrome)
             .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        val first = levels.firstOrNull() ?: return@Column
+        // Every row keeps room for a vibrate toggle and the expand glyph, so the bars line up.
+        val vibrateSlot = levels.any { it.vibrate != null }
+        LevelRow(first, vibrateSlot, onTouch) {
+            if (levels.size == 1) Spacer(Modifier.size(0.dp)) else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onTouch(); onExpand(!expanded) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(TesseraIcons.Expand),
+                        contentDescription = if (expanded) "fewer volumes" else "more volumes",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn },
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(180), expandFrom = Alignment.Top) + fadeIn(tween(140)),
+            exit = shrinkVertically(tween(140), shrinkTowards = Alignment.Top) + fadeOut(tween(100)),
+        ) {
+            Column {
+                levels.drop(1).forEach { level ->
+                    // The same width as the expand glyph, so every bar ends at one line.
+                    LevelRow(level, vibrateSlot, onTouch, Modifier.padding(top = 12.dp)) { Spacer(Modifier.size(44.dp)) }
+                }
+            }
+        }
+        if (nowPlaying != null) {
+            MediaRow(nowPlaying, onTouch, onPrevious, onPlayPause, onNext)
+        }
+    }
+}
+
+@Composable
+private fun LevelRow(level: TesseraVolumeLevel, vibrateSlot: Boolean, onTouch: () -> Unit, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
+    val colors = TesseraTheme.colors
+    val muted = level.level == 0
+    Row(
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,22 +145,24 @@ fun TesseraVolumeBar(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = label,
+                    text = level.label,
                     fontFamily = TesseraFontFamily,
                     fontSize = 16.sp,
                     color = colors.textPrimary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 8.dp).weight(1f),
                 )
                 Text(
-                    text = if (muted) "off" else level.toString(),
+                    text = if (muted) "off" else level.level.toString(),
                     fontFamily = TesseraFontFamily,
                     fontSize = 16.sp,
                     color = colors.textSecondary,
                 )
             }
-            TesseraLevelBar(level, max, onLevel, Modifier.padding(top = 10.dp), onTouch)
+            TesseraLevelBar(level.level, level.max, level.onLevel, Modifier.padding(top = 10.dp), onTouch)
         }
+        val vibrate = level.vibrate
         if (vibrate != null) {
             // A Metro round button, as the app bar's. tessera-check: allow rounded-corners
             val shape = androidx.compose.foundation.shape.CircleShape
@@ -91,7 +171,7 @@ fun TesseraVolumeBar(
                     .size(44.dp)
                     .background(if (vibrate) colors.accent else colors.chrome, shape)
                     .border(2.dp, if (vibrate) colors.accent else colors.textPrimary, shape)
-                    .clickable { onTouch(); onVibrate(!vibrate) },
+                    .clickable { onTouch(); level.onVibrate(!vibrate) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -102,6 +182,63 @@ fun TesseraVolumeBar(
                 )
             }
         }
+        if (vibrate == null && vibrateSlot) Spacer(Modifier.size(44.dp))
+        end()
+    }
+}
+
+// Artwork (or the music glyph on the accent), title and artist, then previous, play/pause, next.
+@Composable
+private fun MediaRow(
+    media: TesseraNowPlaying,
+    onTouch: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val colors = TesseraTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val art = media.artwork
+        if (art != null) {
+            Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp))
+        } else {
+            Box(Modifier.size(48.dp).background(colors.accent), contentAlignment = Alignment.Center) {
+                Icon(painterResource(TesseraIcons.Music), null, tint = colors.textOnAccent, modifier = Modifier.size(24.dp))
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                text = media.title,
+                fontFamily = TesseraFontFamily,
+                fontSize = 16.sp,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!media.artist.isNullOrBlank()) {
+                Text(
+                    text = media.artist,
+                    fontFamily = TesseraFontFamily,
+                    fontSize = 14.sp,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        MediaButton(TesseraIcons.Previous, "previous") { onTouch(); onPrevious() }
+        MediaButton(if (media.playing) TesseraIcons.Pause else TesseraIcons.Play, if (media.playing) "pause" else "play") { onTouch(); onPlayPause() }
+        MediaButton(TesseraIcons.Next, "next") { onTouch(); onNext() }
+    }
+}
+
+@Composable
+private fun MediaButton(icon: Int, description: String, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), description, tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(22.dp))
     }
 }
 

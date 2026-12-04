@@ -75,6 +75,9 @@ object TesseraIcons {
     @DrawableRes val WeatherFog = R.drawable.ic_tessera_weather_fog
     @DrawableRes val Location = R.drawable.ic_tessera_location
     @DrawableRes val Vibrate = R.drawable.ic_tessera_vibrate
+    @DrawableRes val Expand = R.drawable.ic_tessera_expand
+    @DrawableRes val Previous = R.drawable.ic_tessera_previous
+    @DrawableRes val Next = R.drawable.ic_tessera_next
     @DrawableRes val Document = R.drawable.ic_tessera_document
     @DrawableRes val FolderAdd = R.drawable.ic_tessera_folder_add
     @DrawableRes val Sort = R.drawable.ic_tessera_sort
@@ -122,6 +125,9 @@ object TesseraIcons {
         "WeatherFog" to WeatherFog,
         "Location" to Location,
         "Vibrate" to Vibrate,
+        "Expand" to Expand,
+        "Previous" to Previous,
+        "Next" to Next,
         "Document" to Document,
         "FolderAdd" to FolderAdd,
         "Sort" to Sort,

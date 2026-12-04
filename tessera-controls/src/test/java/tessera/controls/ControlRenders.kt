@@ -49,6 +49,15 @@ import tessera.core.StatusBarCutout
 import tessera.core.StatusBarState
 import tessera.core.TesseraStatusBar
 import tessera.testing.TesseraRender
+import tessera.core.TesseraNowPlaying
+import tessera.core.TesseraVolumeBar
+import tessera.core.TesseraVolumeLevel
+import tessera.core.TesseraTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
 
 // Run with ./gradlew render; images land in tessera-controls/build/tessera-renders/.
 @OptIn(ExperimentalLayoutApi::class)
@@ -383,5 +392,35 @@ class ControlRenders {
                 TesseraToggleSwitch(checked = false, onCheckedChange = {})
             }
         }
+    }
+
+    @Composable
+    private fun VolumeBarSample(startExpanded: Boolean, media: Boolean) {
+        var expanded by remember { mutableStateOf(startExpanded) }
+        Box(Modifier.fillMaxSize().background(TesseraTheme.colors.background)) {
+            TesseraVolumeBar(
+                levels = listOf(
+                    TesseraVolumeLevel("media + apps", 9, 15, {}),
+                    TesseraVolumeLevel("ringer + notifications", 5, 15, {}, vibrate = false),
+                ),
+                expanded = expanded,
+                onExpand = { expanded = it },
+                nowPlaying = if (media) TesseraNowPlaying("Northern Lights (Extended Mix)", "Aurora Ensemble", playing = true) else null,
+            )
+        }
+    }
+
+    @Test fun volumeBar() { tessera.render("volume-bar") { VolumeBarSample(startExpanded = false, media = false) } }
+
+    @Test fun volumeBarExpanded() { tessera.render("volume-bar-expanded") { VolumeBarSample(startExpanded = true, media = true) } }
+
+    @Test fun volumeBarLight() { tessera.render("light-volume-bar-expanded", darkTheme = false) { VolumeBarSample(startExpanded = true, media = true) } }
+
+    @Test fun volumeBarNarrow() { tessera.render("volume-bar-narrow", width = 320.dp) { VolumeBarSample(startExpanded = true, media = true) } }
+
+    @Test fun volumeBarExpanding() {
+        tessera.filmstrip("volume-bar-expanding", durationMs = 200, frames = 5, trigger = {
+            tessera.compose.onNodeWithContentDescription("more volumes").performClick()
+        }) { VolumeBarSample(startExpanded = false, media = true) }
     }
 }
