@@ -8,11 +8,12 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 | Path | What it is |
 |---|---|
 | `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, `TesseraQuickActions` (action center catalog), `TesseraBackgrounds`, phone shell pieces: `TesseraStatusBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
-| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
+| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraPanorama`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraButton`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
 | `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile; `TileBackdrop` for photo backgrounds |
+| `tessera-contacts` | `Contacts` (contacts, favourites, number lookup, WhatsApp check), `CallHistory`, `ContactPhoto`: shared by People and Phone |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
-| `apps/*` | Reference apps: launcher, calendar, clock (Clock & Alarms), messaging, people, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar and lock screen over Android's (no root) |
+| `apps/*` | Reference apps: launcher, calendar, clock (Clock & Alarms), messaging, people, phone, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center, navigation bar and lock screen over Android's (no root) |
 
 ## Build
 

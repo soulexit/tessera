@@ -9,7 +9,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,10 +37,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import tessera.contacts.ContactDetails
+import tessera.contacts.ContactPhoto
+import tessera.contacts.Contacts
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ContactActivity : ComponentActivity() {
@@ -68,15 +75,37 @@ private fun startOrToast(context: Context, intent: Intent, missing: String) {
 @Composable
 private fun ContactScreen(contactId: Long) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var details by remember { mutableStateOf<ContactDetails?>(null) }
+    var whatsApp by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(0) }
 
     // Reloads on every resume so edits made in the contact editor show up.
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, contactId) {
+    LaunchedEffect(lifecycleOwner, contactId, reload) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            details = withContext(Dispatchers.IO) { ContactsRepository.loadDetails(context, contactId) }
+            details = withContext(Dispatchers.IO) { Contacts.loadDetails(context, contactId) }
+            whatsApp = withContext(Dispatchers.IO) {
+                Contacts.whatsAppNumber(context, contactId)?.takeIf { Contacts.hasWhatsAppInstalled(context) }
+            }
             loaded = true
+        }
+    }
+
+    // Calls straight away, as Windows Phone did; without the permission, the phone app opens with the number.
+    var pendingCall by remember { mutableStateOf<String?>(null) }
+    val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pendingCall?.let { call(context, it, granted) }
+        pendingCall = null
+    }
+    val writePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val contact = details
+        if (granted && contact != null) {
+            scope.launch {
+                withContext(Dispatchers.IO) { Contacts.setStarred(context, contact.id, !contact.starred) }
+                reload++
+            }
         }
     }
 
@@ -86,10 +115,24 @@ private fun ContactScreen(contactId: Long) {
         appTitle = "PEOPLE",
         titleMaxLines = 2,
         appBar = {
+            TesseraAppBarButton(
+                if (contact?.starred == true) TesseraIcons.StarFilled else TesseraIcons.Star,
+                if (contact?.starred == true) "unfavourite" else "favourite",
+                enabled = contact != null,
+            ) {
+                if (Contacts.canWrite(context)) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { Contacts.setStarred(context, contactId, contact?.starred != true) }
+                        reload++
+                    }
+                } else {
+                    writePermission.launch(android.Manifest.permission.WRITE_CONTACTS)
+                }
+            }
             TesseraAppBarButton(TesseraIcons.Edit, "edit", enabled = contact != null) {
                 startOrToast(
                     context,
-                    Intent(Intent.ACTION_EDIT, ContactsRepository.contactUri(contactId)),
+                    Intent(Intent.ACTION_EDIT, Contacts.contactUri(contactId)),
                     "No contact editor found",
                 )
             }
@@ -112,7 +155,12 @@ private fun ContactScreen(contactId: Long) {
 
             contact.phones.forEach { phone ->
                 ActionRow("call ${phone.label}", phone.value) {
-                    startOrToast(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone.value}")), "No phone app found")
+                    if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        call(context, phone.value, true)
+                    } else {
+                        pendingCall = phone.value
+                        callPermission.launch(android.Manifest.permission.CALL_PHONE)
+                    }
                 }
             }
             val textNumber = contact.phones.firstOrNull { it.label == "mobile" } ?: contact.phones.firstOrNull()
@@ -123,6 +171,15 @@ private fun ContactScreen(contactId: Long) {
                         context,
                         Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(textNumber.value)}")),
                         "No messaging app found",
+                    )
+                }
+            }
+            whatsApp?.let { number ->
+                ActionRow("whatsapp", "+$number") {
+                    startOrToast(
+                        context,
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")).setPackage(Contacts.WHATSAPP),
+                        "WhatsApp isn't installed",
                     )
                 }
             }
@@ -137,6 +194,11 @@ private fun ContactScreen(contactId: Long) {
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+private fun call(context: Context, number: String, direct: Boolean) {
+    val action = if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL
+    startOrToast(context, Intent(action, Uri.parse("tel:${Uri.encode(number)}")), "No phone app found")
 }
 
 @Composable

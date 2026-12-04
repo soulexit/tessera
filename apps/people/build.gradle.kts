@@ -42,6 +42,7 @@ android {
 dependencies {
     implementation(project(":tessera-core"))
     implementation(project(":tessera-controls"))
+    implementation(project(":tessera-contacts"))
 
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
     implementation(composeBom)

@@ -50,6 +50,16 @@ object TesseraIcons {
     @DrawableRes val Flag = R.drawable.ic_tessera_flag
     @DrawableRes val Pause = R.drawable.ic_tessera_pause
     @DrawableRes val Play = R.drawable.ic_tessera_play
+    @DrawableRes val Mute = R.drawable.ic_tessera_mute
+    @DrawableRes val Speaker = R.drawable.ic_tessera_speaker
+    @DrawableRes val Keypad = R.drawable.ic_tessera_keypad
+    @DrawableRes val CallEnd = R.drawable.ic_tessera_call_end
+    @DrawableRes val Backspace = R.drawable.ic_tessera_backspace
+    @DrawableRes val Block = R.drawable.ic_tessera_block
+    @DrawableRes val Import = R.drawable.ic_tessera_import
+    @DrawableRes val StarFilled = R.drawable.ic_tessera_star_filled
+    @DrawableRes val Bluetooth = R.drawable.ic_tessera_bluetooth
+    @DrawableRes val Chat = R.drawable.ic_tessera_chat
 
     /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
     @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
@@ -103,5 +113,15 @@ object TesseraIcons {
         "Pause" to Pause,
         "Play" to Play,
         "StartButton" to StartButton,
+        "Mute" to Mute,
+        "Speaker" to Speaker,
+        "Keypad" to Keypad,
+        "CallEnd" to CallEnd,
+        "Backspace" to Backspace,
+        "Block" to Block,
+        "Import" to Import,
+        "StarFilled" to StarFilled,
+        "Bluetooth" to Bluetooth,
+        "Chat" to Chat,
     )
 }

@@ -77,17 +77,23 @@ object LiveImageSources {
         }
     }
 
-    // Contacts that have a photo.
+    // Favourites' photos, as Windows Phone's People tile showed; any contacts' when there are no favourites with one.
     private fun contacts(context: Context, max: Int): List<ImageBitmap> {
         val resolver = context.contentResolver
-        val uris = mutableListOf<String>()
-        resolver.query(
-            ContactsContract.Contacts.CONTENT_URI,
-            arrayOf(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI),
-            "${ContactsContract.Contacts.PHOTO_THUMBNAIL_URI} IS NOT NULL",
-            null,
-            null,
-        )?.use { c -> while (c.moveToNext() && uris.size < max) c.getString(0)?.let { uris += it } }
+        fun photoUris(starredOnly: Boolean): List<String> {
+            val uris = mutableListOf<String>()
+            val filter = "${ContactsContract.Contacts.PHOTO_THUMBNAIL_URI} IS NOT NULL" +
+                if (starredOnly) " AND ${ContactsContract.Contacts.STARRED} = 1" else ""
+            resolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI),
+                filter,
+                null,
+                null,
+            )?.use { c -> while (c.moveToNext() && uris.size < max) c.getString(0)?.let { uris += it } }
+            return uris
+        }
+        val uris = photoUris(starredOnly = true).ifEmpty { photoUris(starredOnly = false) }
         return uris.mapNotNull { uri ->
             runCatching {
                 resolver.openInputStream(android.net.Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }?.asImageBitmap()

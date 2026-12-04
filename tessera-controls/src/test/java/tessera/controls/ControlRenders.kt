@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,6 +98,20 @@ class ControlRenders {
                     Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(icon), contentDescription = name, tint = Color.White, modifier = Modifier.size(32.dp))
                         Text(name.lowercase(), fontFamily = TesseraFontFamily, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun panorama() {
+        // Swiping from the first section to the second: the title trails behind the content.
+        tessera.filmstrip("panorama-swipe", durationMs = 300, frames = 5, trigger = { tessera.compose.onNodeWithText("Alex · all").performTouchInput { swipeLeft() } }) {
+            TesseraPanorama(title = "people", sections = listOf("all", "favourites", "recent")) { section ->
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    listOf("Alex", "Deniz", "Can").forEach {
+                        Text("$it · ${listOf("all", "favourites", "recent")[section]}", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White)
                     }
                 }
             }

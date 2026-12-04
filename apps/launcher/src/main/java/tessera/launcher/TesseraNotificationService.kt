@@ -61,7 +61,9 @@ object NotificationStore {
 
     fun update(active: Array<StatusBarNotification>?) {
         val shown = active.orEmpty()
-            .filter { !it.isOngoing && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            // Ongoing notifications (downloads, music, background services) are left out, except a call
+            // in progress: it's the way back to the call screen.
+            .filter { (!it.isOngoing || it.notification.category == Notification.CATEGORY_CALL) && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
             .sortedByDescending { it.postTime }
 
         _list.value = shown.map { sbn ->
