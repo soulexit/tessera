@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
@@ -405,8 +406,8 @@ class MainActivity : ComponentActivity() {
                     ) { page ->
                         when (page) {
                             0 -> {
-                                // Landscape: the same tiles as portrait (size and six columns, scrolling for the
-                                // rest) on the left; "All apps" at the top right. Portrait is unchanged.
+                                // Landscape: tiles the same size as portrait, twice as many columns, on the left;
+                                // "All apps" in the narrow strip that's left, at the top. Portrait is unchanged.
                                 val configuration = LocalConfiguration.current
                                 val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                                 val portraitCell = (minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp - 24.dp) / 6
@@ -431,8 +432,8 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     CompositionLocalProvider(LocalTileBackdrop provides tileBackdrop) {
                                         TileGrid(
-                                            modifier = if (landscape) Modifier.fillMaxWidth(0.75f) else Modifier,
-                                            columns = if (landscape) 6 else null,
+                                            modifier = if (landscape) Modifier.width(portraitCell * 12 + 24.dp) else Modifier,
+                                            columns = if (landscape) 12 else null,
                                             cellSize = if (landscape) portraitCell else null,
                                             tiles = allTiles,
                                             editingTileId = editingTileId,

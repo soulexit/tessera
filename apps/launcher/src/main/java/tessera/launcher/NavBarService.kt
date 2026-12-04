@@ -476,7 +476,7 @@ class NavBarService : AccessibilityService() {
     // Between the two bars, so they stay in view while it's open.
     private fun showPanel() {
         if (panel != null) return
-        val top = if (statusBar != null) statusBarHeight() else 0
+        val top = panelTop()
         // Beside a side navigation bar in landscape, so it stays in reach.
         val side = if (navBar != null) shownNavSide else null
         val sideWidth = if (side == NavSide.Left || side == NavSide.Right) navThickness(side) else 0
@@ -489,8 +489,13 @@ class NavBarService : AccessibilityService() {
         ) { PanelContent() }
     }
 
+    // In landscape the action center covers the status bar too, to give its content the room.
+    private fun panelTop(): Int = if (statusBar != null && !landscape()) statusBarHeight() else 0
+
+    private fun landscape() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     private fun panelHeight(): Int {
-        val top = if (statusBar != null) statusBarHeight() else 0
+        val top = panelTop()
         val bottom = if (navBar != null && shownNavSide == NavSide.Bottom) navBarHeight() else 0
         return (screenSize().height() - top - bottom).coerceAtLeast(1)
     }
@@ -554,8 +559,12 @@ class NavBarService : AccessibilityService() {
         }
         val rows = remember(list, openedAt, use24Hour) { notificationItems.rows(list, openedAt, use24Hour) }
 
+        val wide = landscape()
         NotificationPanel(
             state = panelState,
+            togglesPerRow = if (wide) 8 else 4,
+            notificationColumns = if (wide) 2 else 1,
+            handleHeight = if (wide) 16.dp else 28.dp,
             toggles = toggles,
             notifications = rows,
             onToggleClick = { toggle ->

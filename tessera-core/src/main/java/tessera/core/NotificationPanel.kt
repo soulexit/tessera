@@ -23,8 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
@@ -175,6 +177,11 @@ fun NotificationPanel(
     onClearAll: () -> Unit = {},
     onAllSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Quick actions per row (e.g. 8 on a wide landscape screen). */
+    togglesPerRow: Int = 4,
+    /** Notification columns (e.g. 2 on a wide landscape screen). */
+    notificationColumns: Int = 1,
+    handleHeight: Dp = 28.dp,
 ) {
     val colors = TesseraTheme.colors
     var expanded by remember { mutableStateOf(false) }
@@ -219,7 +226,7 @@ fun NotificationPanel(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            val rows = toggles.chunked(TOGGLES_PER_ROW)
+            val rows = toggles.chunked(togglesPerRow)
             (if (expanded) rows else rows.take(1)).forEachIndexed { i, row ->
                 if (i > 0) Spacer(modifier = Modifier.height(4.dp))
                 Row(
@@ -228,7 +235,7 @@ fun NotificationPanel(
                 ) {
                     row.forEach { toggle -> ToggleTile(toggle, Modifier.weight(1f)) { onToggleClick(toggle) } }
                     // Keep a short last row on the same grid.
-                    repeat(TOGGLES_PER_ROW - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    repeat(togglesPerRow - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
             }
 
@@ -276,29 +283,31 @@ fun NotificationPanel(
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(notificationColumns),
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     items(notifications, key = { it.key.ifEmpty { it.hashCode().toString() } }) { notification ->
                         NotificationRow(notification, colors) { onNotificationClick(notification) }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(HANDLE_HEIGHT))
+            Spacer(modifier = Modifier.height(handleHeight))
         }
 
         // The accent handle at the bottom, as on Windows Phone.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(HANDLE_HEIGHT)
+                .height(handleHeight)
                 .align(Alignment.BottomCenter)
                 .background(colors.accent),
         )
     }
 }
 
-private const val TOGGLES_PER_ROW = 4
-private val HANDLE_HEIGHT = 28.dp
 
 @Composable
 private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> Unit) {
