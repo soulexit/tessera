@@ -102,11 +102,7 @@ private fun PeopleScreen() {
         if (!canRead) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val loaded = withContext(Dispatchers.IO) { ContactsRepository.loadContacts(context) }
-            contacts = if (loaded.isEmpty() && ContactsRepository.showSamples(context)) {
-                ContactsRepository.sampleContacts()
-            } else {
-                loaded
-            }
+            contacts = loaded
         }
     }
 
@@ -238,9 +234,7 @@ private fun PersonRow(contact: ContactSummary, onClick: () -> Unit) {
 internal fun ContactPhoto(contactId: Long, size: Dp, large: Boolean) {
     val context = LocalContext.current
     val photo by produceState<ImageBitmap?>(null, contactId) {
-        if (!ContactsRepository.isSample(contactId)) {
-            value = withContext(Dispatchers.IO) { ContactsRepository.loadPhoto(context, contactId, large) }
-        }
+        value = withContext(Dispatchers.IO) { ContactsRepository.loadPhoto(context, contactId, large) }
     }
     val current = photo
     if (current != null) {

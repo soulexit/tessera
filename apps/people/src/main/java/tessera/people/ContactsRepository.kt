@@ -3,7 +3,6 @@ package tessera.people
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -124,29 +123,4 @@ object ContactsRepository {
         ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, contactUri(contactId), large)
             ?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
     }.getOrNull()
-
-    // Development aid: debug builds show these labelled samples while the phone has no contacts.
-    fun showSamples(context: Context) =
-        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-    fun isSample(contactId: Long) = contactId < 0
-
-    private val samples = listOf(
-        ContactDetails(-1, "Alex (sample)", listOf(ContactValue("mobile", "+90 555 000 00 01")), listOf(ContactValue("home", "alex@example.com"))),
-        ContactDetails(-2, "Ayşe Yılmaz (sample)", listOf(ContactValue("mobile", "+90 555 000 00 03"), ContactValue("work", "+90 212 000 00 03")), emptyList()),
-        ContactDetails(-3, "Can Demir (sample)", listOf(ContactValue("mobile", "+90 555 000 00 04")), emptyList()),
-        ContactDetails(-4, "Çağla Kaya (sample)", listOf(ContactValue("mobile", "+90 555 000 00 05")), listOf(ContactValue("work", "cagla@example.com"))),
-        ContactDetails(-5, "Deniz Aksoy (sample)", listOf(ContactValue("mobile", "+90 555 000 00 06")), emptyList()),
-        ContactDetails(-6, "Mehmet Öz (sample)", listOf(ContactValue("mobile", "+90 555 000 00 07")), emptyList()),
-        ContactDetails(-7, "Şebnem Arı (sample)", listOf(ContactValue("mobile", "+90 555 000 00 08")), emptyList()),
-        ContactDetails(-8, "Zeynep Koç (sample)", listOf(ContactValue("mobile", "+90 555 000 00 09")), emptyList()),
-    )
-
-    fun sampleContacts(): List<ContactSummary> {
-        val collator = collator()
-        return samples.map { ContactSummary(it.id, it.name, null) }
-            .sortedWith { a, b -> collator.compare(a.name, b.name) }
-    }
-
-    fun sampleDetails(contactId: Long): ContactDetails? = samples.firstOrNull { it.id == contactId }
 }

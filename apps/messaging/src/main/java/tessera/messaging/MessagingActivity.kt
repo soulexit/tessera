@@ -94,11 +94,7 @@ private fun ThreadsScreen() {
     LaunchedEffect(canRead, refreshKey) {
         if (canRead) {
             val loaded = withContext(Dispatchers.IO) { MessagingRepository.loadThreads(context) }
-            threads = if (loaded.isEmpty() && MessagingRepository.showSamples(context)) {
-                MessagingRepository.sampleThreads()
-            } else {
-                loaded
-            }
+            threads = loaded
         }
     }
 

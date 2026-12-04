@@ -46,40 +46,19 @@ object MessagingRepository {
 
     private val nameCache = mutableMapOf<String, String?>()
 
-    // Development aid: until the phone has a SIM and real texts, debug builds show these
-    // labelled samples. They live only in memory and never touch the SMS store.
-    fun showSamples(context: Context) =
-        context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-    fun isSample(threadId: Long) = threadId < 0
-
-    private const val MINUTE = 60_000L
-
-    fun sampleThreads(): List<SmsThread> {
-        val now = System.currentTimeMillis()
-        return listOf(
-            SmsThread(-2, "+905550000002", "Courier (sample)",
-                "Your package will arrive tomorrow between 10 and 12", now - 10 * MINUTE, unreadCount = 1),
-            SmsThread(-1, "+905550000001", "Alex (sample)",
-                "Perfect. See you there", now - 57 * MINUTE, unreadCount = 0),
-        )
+    /**
+     * Whether a reply can reach [address]. Companies text from a name ("BANKXYZ") or a short code
+     * (up to six digits), which can't take replies; people have full phone numbers.
+     */
+    fun canReplyTo(address: String): Boolean {
+        val trimmed = address.trim()
+        if (trimmed.isEmpty()) return true
+        if (trimmed.any { it.isLetter() }) return false
+        val digits = trimmed.count { it.isDigit() }
+        return digits > SHORT_CODE_MAX_DIGITS
     }
 
-    fun sampleMessages(threadId: Long): List<SmsMessage> {
-        val now = System.currentTimeMillis()
-        return when (threadId) {
-            -1L -> listOf(
-                SmsMessage(-11, "Hey, are we still on for tonight?", now - 60 * MINUTE, outgoing = false),
-                SmsMessage(-12, "Yes! 8 pm at the usual place", now - 59 * MINUTE, outgoing = true),
-                SmsMessage(-13, "Great, I'll bring the board games. Should I invite Deniz too?", now - 58 * MINUTE, outgoing = false),
-                SmsMessage(-14, "Perfect. See you there", now - 57 * MINUTE, outgoing = true),
-            )
-            -2L -> listOf(
-                SmsMessage(-21, "Your package will arrive tomorrow between 10 and 12", now - 10 * MINUTE, outgoing = false),
-            )
-            else -> emptyList()
-        }
-    }
+    private const val SHORT_CODE_MAX_DIGITS = 6
 
     fun canRead(context: Context) = granted(context, Manifest.permission.READ_SMS)
 

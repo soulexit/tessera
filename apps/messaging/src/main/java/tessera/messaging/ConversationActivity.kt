@@ -111,17 +111,13 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
     }
 
     LaunchedEffect(address) {
-        if (address.isNotBlank() && threadId?.let { MessagingRepository.isSample(it) } != true) {
+        if (address.isNotBlank()) {
             name = withContext(Dispatchers.IO) { MessagingRepository.contactName(context, address) }
         }
     }
 
     LaunchedEffect(threadId, canRead, refreshKey) {
         val id = threadId ?: return@LaunchedEffect
-        if (MessagingRepository.isSample(id)) {
-            messages = MessagingRepository.sampleMessages(id)
-            return@LaunchedEffect
-        }
         if (!canRead) return@LaunchedEffect
         val loaded = withContext(Dispatchers.IO) { MessagingRepository.loadMessages(context, id) }
         messages = loaded
@@ -153,17 +149,21 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
     }
 
     val isNew = threadId == null
+    // Companies text from a name or a short code; replies to those go nowhere, so there's no reply box.
+    val canReply = isNew || MessagingRepository.canReplyTo(address)
     TesseraPage(
         title = when {
             isNew -> "new message"
             else -> name ?: address.ifBlank { "unknown" }
         },
         appTitle = "MESSAGING",
-        appBar = {
-            TesseraAppBarButton(
-                TesseraIcons.Send, "send",
-                enabled = draft.isNotBlank() && (!isNew || recipientField.isNotBlank()),
-            ) { send() }
+        appBar = if (!canReply) null else {
+            {
+                TesseraAppBarButton(
+                    TesseraIcons.Send, "send",
+                    enabled = draft.isNotBlank() && (!isNew || recipientField.isNotBlank()),
+                ) { send() }
+            }
         },
     ) {
         if (isNew) {
@@ -207,8 +207,19 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
             }
         }
 
-        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            TesseraTextField(draft, { draft = it }, maxLines = 4)
+        if (canReply) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                TesseraTextField(draft, { draft = it }, maxLines = 4)
+            }
+        } else {
+            Text(
+                text = "You can't reply to this sender.",
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+                color = TesseraTheme.colors.textTertiary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            )
         }
     }
 }

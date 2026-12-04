@@ -68,7 +68,6 @@ private fun startOrToast(context: Context, intent: Intent, missing: String) {
 @Composable
 private fun ContactScreen(contactId: Long) {
     val context = LocalContext.current
-    val sample = ContactsRepository.isSample(contactId)
     var details by remember { mutableStateOf<ContactDetails?>(null) }
     var loaded by remember { mutableStateOf(false) }
 
@@ -76,11 +75,7 @@ private fun ContactScreen(contactId: Long) {
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, contactId) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            details = if (sample) {
-                ContactsRepository.sampleDetails(contactId)
-            } else {
-                withContext(Dispatchers.IO) { ContactsRepository.loadDetails(context, contactId) }
-            }
+            details = withContext(Dispatchers.IO) { ContactsRepository.loadDetails(context, contactId) }
             loaded = true
         }
     }
@@ -91,7 +86,7 @@ private fun ContactScreen(contactId: Long) {
         appTitle = "PEOPLE",
         titleMaxLines = 2,
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Edit, "edit", enabled = contact != null && !sample) {
+            TesseraAppBarButton(TesseraIcons.Edit, "edit", enabled = contact != null) {
                 startOrToast(
                     context,
                     Intent(Intent.ACTION_EDIT, ContactsRepository.contactUri(contactId)),
