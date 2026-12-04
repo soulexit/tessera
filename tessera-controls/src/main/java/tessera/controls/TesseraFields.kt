@@ -23,7 +23,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -34,6 +36,9 @@ fun TesseraTextField(
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
     keyboardType: KeyboardType = KeyboardType.Text,
+    /** The keyboard's action key (send, search…); [onImeAction] runs when it's pressed. */
+    imeAction: ImeAction = ImeAction.Default,
+    onImeAction: (() -> Unit)? = null,
 ) {
     val accent = TesseraTheme.colors.accent
     var focused by remember { mutableStateOf(false) }
@@ -53,7 +58,9 @@ fun TesseraTextField(
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
             keyboardType = keyboardType,
+            imeAction = imeAction,
         ),
+        keyboardActions = if (onImeAction == null) KeyboardActions.Default else KeyboardActions(onAny = { onImeAction() }),
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }

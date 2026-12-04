@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,14 +51,16 @@ class MessagingActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             TesseraTheme {
-                ThreadsScreen()
+                var settingsOpen by rememberSaveable { mutableStateOf(false) }
+                if (settingsOpen) MessagingSettingsPage(MessagingSettings(this), onClose = { settingsOpen = false })
+                else ThreadsScreen(openSettings = { settingsOpen = true })
             }
         }
     }
 }
 
 @Composable
-private fun ThreadsScreen() {
+private fun ThreadsScreen(openSettings: () -> Unit) {
     val context = LocalContext.current
     val accent = TesseraTheme.colors.accent
     val use24Hour = TesseraTheme.settings.use24Hour(context)
@@ -107,6 +110,7 @@ private fun ThreadsScreen() {
             TesseraAppBarButton(TesseraIcons.Add, "new") {
                 context.startActivity(Intent(context, ConversationActivity::class.java))
             }
+            TesseraAppBarButton(TesseraIcons.Settings, "settings", onClick = openSettings)
         },
     ) {
         val list = threads

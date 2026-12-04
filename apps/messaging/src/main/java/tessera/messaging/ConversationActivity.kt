@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.controls.TesseraTextField
+import androidx.compose.ui.text.input.ImeAction
 import tessera.core.TesseraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,6 +92,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
     var name by remember { mutableStateOf(initialName) }
     var recipientField by remember { mutableStateOf(if (initialThreadId == null) initialAddress else "") }
     var draft by remember { mutableStateOf("") }
+    val settings = remember { MessagingSettings(context).read() }
     var messages by remember { mutableStateOf<List<SmsMessage>>(emptyList()) }
     // Shown until the system records the sent message in the SMS provider.
     var localSends by remember { mutableStateOf<List<SmsMessage>>(emptyList()) }
@@ -135,7 +137,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
         val local = SmsMessage(id = -now, body = text, date = now, outgoing = true, pending = true)
         localSends = localSends + local
         scope.launch {
-            val sent = withContext(Dispatchers.IO) { MessagingRepository.send(context, to, text) }
+            val sent = withContext(Dispatchers.IO) { MessagingRepository.send(context, to, text, settings.simId) }
             if (!sent) {
                 localSends = localSends.map { if (it.id == local.id) it.copy(pending = false, failed = true) else it }
                 Toast.makeText(context, "Couldn't send the message", Toast.LENGTH_SHORT).show()
@@ -208,8 +210,21 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
         }
 
         if (canReply) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                TesseraTextField(draft, { draft = it }, maxLines = 4)
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                TesseraTextField(
+                    draft, { draft = it }, maxLines = 4,
+                    imeAction = if (settings.enterSends) ImeAction.Send else ImeAction.Default,
+                    onImeAction = if (settings.enterSends) ({ send() }) else null,
+                )
+                if (settings.characterCount && draft.isNotEmpty()) {
+                    Text(
+                        text = smsLength(draft),
+                        fontFamily = TesseraFontFamily,
+                        fontSize = 13.sp,
+                        color = TesseraTheme.colors.textTertiary,
+                        modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                    )
+                }
             }
         } else {
             Text(

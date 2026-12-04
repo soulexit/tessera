@@ -152,14 +152,16 @@ object MessagingRepository {
         runCatching { Telephony.Threads.getOrCreateThreadId(context, address) }.getOrNull()
 
     // As a non-default SMS app, the system records what we send in the SMS provider for us.
-    fun send(context: Context, address: String, body: String): Boolean {
+    // simId: the SIM chosen in settings, or null for the phone's default.
+    fun send(context: Context, address: String, body: String, simId: Int? = null): Boolean {
         if (!granted(context, Manifest.permission.SEND_SMS)) return false
         return try {
-            val sms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(SmsManager::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                SmsManager.getDefault()
+            val sms = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> context.getSystemService(SmsManager::class.java).let {
+                    if (simId != null) it.createForSubscriptionId(simId) else it
+                }
+                simId != null -> @Suppress("DEPRECATION") SmsManager.getSmsManagerForSubscriptionId(simId)
+                else -> @Suppress("DEPRECATION") SmsManager.getDefault()
             }
             val parts = sms.divideMessage(body)
             if (parts.size > 1) {
