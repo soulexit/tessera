@@ -4,6 +4,7 @@ import tessera.core.TesseraIcons
 
 /** Tessera's reference apps and the glyph their tiles show. */
 val TESSERA_GLYPHS = mapOf(
+    "tessera.calculator" to TesseraIcons.Calculator,
     "tessera.calendar" to TesseraIcons.Calendar,
     "tessera.clock" to TesseraIcons.Alarm,
     "tessera.files" to TesseraIcons.Files,
