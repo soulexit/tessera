@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +73,9 @@ fun TileGrid(
     onChangeAnimation: (TileData) -> Unit = {},
     /** Opens the tile's background choice (photo, accent or a colour); shows a fourth edit button when set. */
     onChangeBackground: ((TileData) -> Unit)? = null,
+    /** The tile whose dropdown is open (e.g. after its background button), drawn full width under it. */
+    menuTileId: String? = null,
+    menu: @Composable (TileData) -> Unit = {},
     /** Moves a tile to [toIndex] in [tiles]; set it to let tiles be dragged around (hold, then drag). */
     onMoveTile: ((tile: TileData, toIndex: Int) -> Unit)? = null,
     endContent: @Composable (() -> Unit)? = null,
@@ -141,10 +145,15 @@ fun TileGrid(
                     indication = null,
                 ) { onExitEdit() },
         ) {
+            // An open dropdown may reach past the last row; the grid grows so it can still be tapped.
+            var menuHeightPx by remember { mutableStateOf(0) }
+            val menuPlaced = placement.firstOrNull { it.tile.id == menuTileId && it.tile.id == editingTileId && dragging == null }
+            val menuTop = menuPlaced?.let { EDIT_TOP_ROOM + cellSize * (it.row + it.tile.size.rows) + EDIT_BUTTON_SIZE / 2 }
+            val menuBottom = menuTop?.let { it + with(localDensity) { menuHeightPx.toDp() } } ?: 0.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(height = totalHeight + EDIT_TOP_ROOM),
+                    .height(height = maxOf(totalHeight + EDIT_TOP_ROOM, menuBottom)),
             ) {
                 placement.forEach { placed -> key(placed.tile.id) {
                     val selected = placed.tile.id == editingTileId
@@ -255,6 +264,18 @@ fun TileGrid(
                             onChangeBackground(tile)
                         }
                     }
+                }
+
+                if (menuPlaced != null && menuTop != null) {
+                    Box(
+                        modifier = Modifier
+                            .offset(y = menuTop)
+                            .fillMaxWidth()
+                            .zIndex(2f)
+                            .onSizeChanged { menuHeightPx = it.height }
+                            // Taps inside the dropdown stay there instead of leaving edit mode.
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    ) { menu(menuPlaced.tile) }
                 }
             }
             if (endContent != null) {
