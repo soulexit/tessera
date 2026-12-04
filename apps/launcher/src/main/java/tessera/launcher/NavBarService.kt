@@ -345,18 +345,21 @@ class NavBarService : AccessibilityService() {
                 }?.asImageBitmap()
             }
         }
-        // With a PIN, swiping the lock screen up brings the keypad instead of unlocking.
+        // With a PIN the keypad waits underneath, so swiping the lock screen up reveals it (as on
+        // Windows Phone) and never the phone behind. Without one, the swipe reveals the phone.
+        val pinSet = remember { LockPin.isSet(this) }
         var askingPin by remember { mutableStateOf(false) }
-        if (askingPin) {
-            PinEntry(background)
-        } else {
-            LockScreen(
-                background = background,
-                onUnlock = { if (LockPin.isSet(this)) askingPin = true else hideLockScreen() },
-                missedCalls = counts.calls,
-                messages = counts.messages,
-                emails = counts.emails,
-            )
+        Box(Modifier.fillMaxSize()) {
+            if (pinSet) PinEntry(background)
+            if (!askingPin) {
+                LockScreen(
+                    background = background,
+                    onUnlock = { if (pinSet) askingPin = true else hideLockScreen() },
+                    missedCalls = counts.calls,
+                    messages = counts.messages,
+                    emails = counts.emails,
+                )
+            }
         }
     }
 
@@ -365,6 +368,8 @@ class NavBarService : AccessibilityService() {
         var message by remember { mutableStateOf<String?>(null) }
         var checking by remember { mutableStateOf(false) }
         var pausedUntil by remember { mutableStateOf(LockPin.pausedUntil(this)) }
+        // Loads the hashing code now, so the first check is as quick as the rest.
+        LaunchedEffect(Unit) { withContext(Dispatchers.Default) { LockPin.warmUp() } }
         // Count down a pause after too many wrong tries.
         LaunchedEffect(pausedUntil) {
             val until = pausedUntil ?: return@LaunchedEffect

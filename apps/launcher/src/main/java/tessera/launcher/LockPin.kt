@@ -19,7 +19,11 @@ object LockPin {
     const val MAX_LENGTH = 16
     private const val FREE_TRIES = 5
     private const val FIRST_PAUSE_MS = 30_000L
-    private const val ITERATIONS = 120_000
+    // Enough to make guessing from a copied file slow, quick enough to feel instant on a phone. The
+    // pause after wrong tries is what protects a short PIN in practice.
+    private const val ITERATIONS = 10_000
+    // PINs set before the count was lowered; upgraded the next time they're entered correctly.
+    private const val OLD_ITERATIONS = 120_000
 
     sealed interface Result {
         data object Correct : Result
@@ -36,7 +40,8 @@ object LockPin {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         prefs(context).edit()
             .putString(KEY_SALT, encode(salt))
-            .putString(KEY_HASH, encode(hash(pin, salt)))
+            .putString(KEY_HASH, encode(hash(pin, salt, ITERATIONS)))
+            .putInt(KEY_ITERATIONS, ITERATIONS)
             // Kept only so "unlock without pressing ok" knows when the PIN is complete.
             .putInt(KEY_LENGTH, pin.length)
             .putInt(KEY_FAILURES, 0)
@@ -61,8 +66,11 @@ object LockPin {
         pausedUntil(context)?.let { return Result.Paused(it) }
         val salt = prefs.getString(KEY_SALT, null)?.let(::decode) ?: return Result.Correct
         val stored = prefs.getString(KEY_HASH, null)?.let(::decode) ?: return Result.Correct
-        if (MessageDigest.isEqual(hash(pin, salt), stored)) {
-            prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_PAUSED_UNTIL, 0).apply()
+        val iterations = prefs.getInt(KEY_ITERATIONS, OLD_ITERATIONS)
+        if (MessageDigest.isEqual(hash(pin, salt, iterations), stored)) {
+            if (iterations != ITERATIONS) set(context, pin) else {
+                prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_PAUSED_UNTIL, 0).apply()
+            }
             return Result.Correct
         }
         val failures = prefs.getInt(KEY_FAILURES, 0) + 1
@@ -78,10 +86,15 @@ object LockPin {
         }
     }
 
-    private fun hash(pin: String, salt: ByteArray): ByteArray =
+    private fun hash(pin: String, salt: ByteArray, iterations: Int): ByteArray =
         SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(PBEKeySpec(pin.toCharArray(), salt, ITERATIONS, 256))
+            .generateSecret(PBEKeySpec(pin.toCharArray(), salt, iterations, 256))
             .encoded
+
+    /** Loads the crypto provider ahead of the first check. */
+    fun warmUp() {
+        runCatching { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256") }
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences("lock_pin", Context.MODE_PRIVATE)
     private fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -90,6 +103,7 @@ object LockPin {
     private const val KEY_SALT = "salt"
     private const val KEY_HASH = "hash"
     private const val KEY_LENGTH = "length"
+    private const val KEY_ITERATIONS = "iterations"
     private const val KEY_FAILURES = "failures"
     private const val KEY_PAUSED_UNTIL = "paused_until"
 }
