@@ -3,6 +3,7 @@ package tessera.controls
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithText
 import java.time.LocalDate
 import java.time.LocalTime
@@ -366,12 +367,58 @@ class ControlRenders {
                     QuickToggle("Location", true, TesseraIcons.Pin),
                     QuickToggle("mid", true, TesseraIcons.Brightness, id = "Brightness"),
                 ),
-                notifications = listOf(
-                    NotificationItem("MESSAGING", "Alex", "Lunch tomorrow?", "2m ago", TesseraIcons.Messaging),
-                    NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar),
-                ),
+                notifications = panelNotifications,
                 onToggleClick = {},
             )
+        }
+    }
+
+    private val panelNotifications = listOf(
+        NotificationItem("PHONE", "Ongoing call", "Deniz · 2:14", "now", TesseraIcons.Phone, key = "p1", clearable = false),
+        NotificationItem("MESSAGING", "Alex", "Lunch tomorrow?", "2m ago", TesseraIcons.Messaging, key = "m1"),
+        NotificationItem("MESSAGING", "Deniz", "On my way", "8m ago", TesseraIcons.Messaging, key = "m2"),
+        NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar, key = "c1"),
+    )
+
+    @Test
+    fun notificationSwipe() {
+        // A notification swiped to the right slides out and the rest close up.
+        tessera.filmstrip(
+            "notification-swipe",
+            durationMs = 300,
+            frames = 6,
+            trigger = {
+                tessera.compose.onNodeWithText("Alex").performTouchInput {
+                    down(centerLeft + Offset(40f, 0f))
+                    repeat(4) { moveBy(Offset(90f, 0f)) }
+                    up()
+                }
+            },
+        ) {
+            val state = rememberNotificationPanelState()
+            LaunchedEffect(Unit) { state.open() }
+            NotificationPanel(state = state, toggles = emptyList(), notifications = panelNotifications, onToggleClick = {})
+        }
+    }
+
+    @Test
+    fun notificationGroupSwipe() {
+        // The app's name swiped: all of its notifications go together.
+        tessera.filmstrip(
+            "notification-group-swipe",
+            durationMs = 300,
+            frames = 6,
+            trigger = {
+                tessera.compose.onNodeWithText("MESSAGING").performTouchInput {
+                    down(centerLeft + Offset(40f, 0f))
+                    repeat(4) { moveBy(Offset(90f, 0f)) }
+                    up()
+                }
+            },
+        ) {
+            val state = rememberNotificationPanelState()
+            LaunchedEffect(Unit) { state.open() }
+            NotificationPanel(state = state, toggles = emptyList(), notifications = panelNotifications, onToggleClick = {})
         }
     }
 

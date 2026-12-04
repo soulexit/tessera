@@ -864,6 +864,7 @@ class NavBarService : AccessibilityService() {
                 list.firstOrNull { it.key == item.key }?.let { NotificationStore.open(this, it) }
                 panelState.close()
             },
+            onDismiss = { items -> NotificationStore.dismiss(items.map { it.key }) },
             onClearAll = {
                 if (access) {
                     NotificationStore.clearAll()

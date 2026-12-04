@@ -32,6 +32,7 @@ class NotificationItems(private val context: Context) {
                 time = relativeTime(n.postTime, now, use24Hour),
                 icon = icon(n),
                 key = n.key,
+                clearable = !n.ongoing,
             )
         }
     }

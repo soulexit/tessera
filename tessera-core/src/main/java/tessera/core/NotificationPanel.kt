@@ -1,5 +1,13 @@
 package tessera.core
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlin.math.abs
+import kotlin.math.sign
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -72,6 +80,7 @@ data class QuickToggle(
 /**
  * A notification row. [icon] is the posting app's own small icon when there is one (drawn in the
  * accent colour); otherwise [iconRes]. [key] identifies it in [NotificationPanel]'s callbacks.
+ * Rows with the same [appName] are shown together under one header.
  */
 data class NotificationItem(
     val appName: String,
@@ -81,6 +90,8 @@ data class NotificationItem(
     val iconRes: Int = 0,
     val icon: ImageBitmap? = null,
     val key: String = "",
+    /** False for ongoing ones (a call, USB mode): they spring back when swiped. */
+    val clearable: Boolean = true,
 )
 
 /**
@@ -174,6 +185,8 @@ fun NotificationPanel(
     notifications: List<NotificationItem>,
     onToggleClick: (QuickToggle) -> Unit,
     onNotificationClick: (NotificationItem) -> Unit = {},
+    /** Swiped away: one notification, or a whole app's (only the clearable ones are passed). */
+    onDismiss: (List<NotificationItem>) -> Unit = {},
     onClearAll: () -> Unit = {},
     onAllSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -283,18 +296,28 @@ fun NotificationPanel(
                     )
                 }
             } else {
+                // Swiped ones go at once, before the listener confirms; they'd flash back otherwise.
+                val gone = remember { mutableStateMapOf<String, Boolean>() }
+                val dismiss: (List<NotificationItem>) -> Unit = { items ->
+                    val clearable = items.filter { it.clearable }
+                    clearable.forEach { gone[it.key] = true }
+                    if (clearable.isNotEmpty()) onDismiss(clearable)
+                }
+                // Each app's notifications under its name, apps in the order of their newest.
+                val groups = remember(notifications, gone.size) {
+                    notifications.filter { it.key.isEmpty() || gone[it.key] != true }
+                        .groupBy { it.appName }.map { (app, list) -> NotificationGroup(app, list) }
+                }
                 if (notificationColumns <= 1) {
                     LazyColumn(modifier = Modifier.weight(1f)) {
-                        items(notifications, key = { it.key.ifEmpty { it.hashCode().toString() } }) { notification ->
-                            NotificationRow(notification, colors) { onNotificationClick(notification) }
+                        items(groups, key = { "app_${it.appName}" }) { group ->
+                            GroupBlock(group, colors, onNotificationClick, dismiss)
                         }
                     }
                 } else {
-                    // Each app's notifications stay together; apps take turns across the columns
-                    // (first app left, second right, third left again...), newest app first.
-                    val columns = remember(notifications, notificationColumns) {
-                        val byApp = notifications.groupBy { it.appName }.values.toList()
-                        List(notificationColumns) { column -> byApp.filterIndexed { i, _ -> i % notificationColumns == column }.flatten() }
+                    // Apps take turns across the columns (first app left, second right, third left again...).
+                    val columns = remember(groups, notificationColumns) {
+                        List(notificationColumns) { column -> groups.filterIndexed { i, _ -> i % notificationColumns == column } }
                     }
                     Row(
                         modifier = Modifier
@@ -305,10 +328,8 @@ fun NotificationPanel(
                     ) {
                         columns.forEach { column ->
                             Column(Modifier.weight(1f)) {
-                                column.forEach { notification ->
-                                    key(notification.key.ifEmpty { notification.hashCode().toString() }) {
-                                        NotificationRow(notification, colors) { onNotificationClick(notification) }
-                                    }
+                                column.forEach { group ->
+                                    key(group.appName) { GroupBlock(group, colors, onNotificationClick, dismiss) }
                                 }
                             }
                         }
@@ -390,59 +411,116 @@ private fun PanelAction(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun NotificationRow(
-    notification: NotificationItem,
-    colors: TesseraColorScheme,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        // Always the same slot, so titles line up even when an app has no icon.
-        Box(modifier = Modifier.size(24.dp)) {
-            when {
-                notification.icon != null -> Icon(
-                    bitmap = notification.icon,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(24.dp),
-                )
-                notification.iconRes != 0 -> Icon(
-                    painter = painterResource(notification.iconRes),
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(12.dp))
+private class NotificationGroup(val appName: String, val items: List<NotificationItem>)
 
-        Column(modifier = Modifier.weight(1f)) {
+/**
+ * One app's notifications under its name, as Windows 10 Mobile showed them. Swipe a notification
+ * sideways to dismiss it, or the app's name to dismiss them all.
+ */
+@Composable
+private fun GroupBlock(
+    group: NotificationGroup,
+    colors: TesseraColorScheme,
+    onClick: (NotificationItem) -> Unit,
+    onDismiss: (List<NotificationItem>) -> Unit,
+) {
+    SwipeAway(enabled = group.items.any { it.clearable }, onSwiped = { onDismiss(group.items) }) {
+        Column(Modifier.fillMaxWidth()) {
+            val first = group.items.first()
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Always the same slot, so names line up even when an app has no icon.
+                Box(modifier = Modifier.size(20.dp)) {
+                    when {
+                        first.icon != null -> Icon(bitmap = first.icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        first.iconRes != 0 -> Icon(painter = painterResource(first.iconRes), contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = notification.appName,
+                    text = group.appName,
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                     color = TesseraTheme.colors.textSecondary,
                 )
-                Text(
-                    text = notification.time,
-                    fontFamily = TesseraFontFamily,
-                    fontWeight = FontWeight.Light,
-                    fontSize = 13.sp,
-                    color = TesseraTheme.colors.textTertiary,
-                )
             }
+            group.items.forEach { notification ->
+                key(notification.key.ifEmpty { notification.hashCode().toString() }) {
+                    SwipeAway(enabled = notification.clearable, onSwiped = { onDismiss(listOf(notification)) }) {
+                        NotificationRow(notification) { onClick(notification) }
+                    }
+                }
+            }
+        }
+    }
+}
 
+/**
+ * Slides with a sideways drag; let go past 40% of the width (or flick) and it slides out and
+ * [onSwiped] is called. While not [enabled] it only gives a little, and springs back.
+ */
+@Composable
+private fun SwipeAway(enabled: Boolean, onSwiped: () -> Unit, content: @Composable () -> Unit) {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember { mutableIntStateOf(1) }
+    Box(
+        Modifier
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .pointerInput(enabled) {
+                val tracker = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onDragEnd = {
+                        val velocity = tracker.calculateVelocity().x
+                        val far = abs(offset.value) > width * 0.4f
+                        val flung = abs(velocity) > 1200f && sign(velocity) == sign(offset.value)
+                        scope.launch {
+                            if (enabled && (far || flung)) {
+                                offset.animateTo(sign(offset.value) * width, tween(160, easing = FastOutSlowInEasing))
+                                onSwiped()
+                                // What's left (an ongoing call in a swiped group) comes back.
+                                offset.snapTo(0f)
+                            } else {
+                                offset.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f, tween(200)) } },
+                ) { change, dx ->
+                    change.consume()
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    scope.launch { offset.snapTo(offset.value + if (enabled) dx else dx * 0.2f) }
+                }
+            }
+            .graphicsLayer {
+                translationX = offset.value
+                alpha = 1f - (abs(offset.value) / width).coerceIn(0f, 1f) * 0.7f
+            },
+    ) { content() }
+}
+
+@Composable
+private fun NotificationRow(
+    notification: NotificationItem,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            // Lines up with the app's name, past the icon.
+            .padding(start = 32.dp, top = 8.dp, bottom = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = notification.title,
                 fontFamily = TesseraFontFamily,
@@ -451,8 +529,18 @@ private fun NotificationRow(
                 color = TesseraTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-
+            Text(
+                text = notification.time,
+                fontFamily = TesseraFontFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = 13.sp,
+                color = TesseraTheme.colors.textTertiary,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        if (notification.text.isNotEmpty()) {
             Text(
                 text = notification.text,
                 fontFamily = TesseraFontFamily,

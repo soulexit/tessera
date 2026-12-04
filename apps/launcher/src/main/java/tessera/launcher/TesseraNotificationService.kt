@@ -132,6 +132,12 @@ object NotificationStore {
         return true
     }
 
+    /** Removes the given notifications (swiped away in the action center). */
+    fun dismiss(keys: List<String>) {
+        val listener = service ?: return
+        keys.forEach { runCatching { listener.cancelNotification(it) } }
+    }
+
     /** Clears every notification that can be cleared (as the system shade's "clear all" does). */
     fun clearAll() {
         service?.cancelAllNotifications()
