@@ -37,22 +37,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import tessera.controls.TesseraIconHeader
 import tessera.controls.TesseraLetterHeader
 import tessera.controls.TesseraLetterPicker
 import tessera.core.TesseraFontFamily
+import tessera.core.TesseraIcons
 import tessera.core.TesseraTheme
 import kotlinx.coroutines.launch
 
 private sealed class ListItem {
+    data object RecentHeader : ListItem()
     data class Header(val letter: String) : ListItem()
-    data class App(val info: AppInfo) : ListItem()
+    data class App(val info: AppInfo, val recent: Boolean = false) : ListItem()
 }
+
+/** How many recently opened apps the list starts with. */
+const val RECENT_APP_COUNT = 3
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppListScreen(
     apps: List<AppInfo>,
     onAppClick: (AppInfo) -> Unit,
+    recentApps: List<AppInfo> = emptyList(),
     onPinApp: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +76,11 @@ fun AppListScreen(
     }
 
     val items = buildList {
+        // Recently opened apps first, under a history icon instead of a letter.
+        if (recentApps.isNotEmpty()) {
+            add(ListItem.RecentHeader)
+            recentApps.take(RECENT_APP_COUNT).forEach { add(ListItem.App(it, recent = true)) }
+        }
         var currentLetter = ""
         for (app in apps) {
             val first = app.label.firstOrNull()?.uppercase() ?: "#"
@@ -106,12 +118,19 @@ fun AppListScreen(
                     count = items.size,
                     key = { index ->
                         when (val item = items[index]) {
+                            is ListItem.RecentHeader -> "header_recent"
                             is ListItem.Header -> "header_${item.letter}"
-                            is ListItem.App -> "app_${item.info.packageName}"
+                            // A recent app also appears under its letter, so it needs its own key.
+                            is ListItem.App -> if (item.recent) "recent_${item.info.packageName}" else "app_${item.info.packageName}"
                         }
                     },
                 ) { index ->
                     when (val item = items[index]) {
+                        is ListItem.RecentHeader -> TesseraIconHeader(
+                            icon = TesseraIcons.History,
+                            description = "recent",
+                            onClick = { showLetterPicker = true },
+                        )
                         is ListItem.Header -> TesseraLetterHeader(
                             letter = item.letter,
                             onClick = { showLetterPicker = true },

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Rule
@@ -34,9 +35,13 @@ import org.robolectric.annotation.GraphicsMode
 import tessera.core.NotificationItem
 import tessera.core.NotificationPanel
 import tessera.core.QuickToggle
+import tessera.core.rememberNotificationPanelState
+import androidx.compose.runtime.LaunchedEffect
 import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraNavBar
+import tessera.core.StatusBarState
+import tessera.core.TesseraStatusBar
 import tessera.testing.TesseraRender
 
 // Run with ./gradlew render; images land in tessera-controls/build/tessera-renders/.
@@ -197,26 +202,67 @@ class ControlRenders {
     }
 
     @Test
+    fun notificationPanelPull() {
+        // The panel following a finger: dragged a third of the way, let go, and settling open.
+        val state = mutableListOf<tessera.core.NotificationPanelState>()
+        tessera.filmstrip(
+            "notification-panel-pull",
+            durationMs = 360,
+            frames = 7,
+            trigger = { state.single().dragBy(800f); state.single().settle(0f) },
+        ) {
+            val s = rememberNotificationPanelState()
+            if (state.isEmpty()) state += s
+            NotificationPanel(
+                state = s,
+                toggles = listOf(QuickToggle("Wi-Fi", true, TesseraIcons.Browser), QuickToggle("mid", true, TesseraIcons.Brightness)),
+                notifications = listOf(NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar)),
+                onToggleClick = {},
+            )
+        }
+    }
+
+    @Test
+    fun statusBar() {
+        tessera.render("status-bar", width = 360.dp) {
+            Column {
+                TesseraStatusBar(StatusBarState(time = "23:41", batteryPercent = 72, cellLevel = 3, wifiLevel = 4))
+                Spacer(Modifier.height(8.dp))
+                TesseraStatusBar(StatusBarState(time = "9:05", batteryPercent = 9, charging = true, wifiLevel = 1))
+                Spacer(Modifier.height(8.dp))
+                TesseraStatusBar(StatusBarState(time = "12:00", batteryPercent = 8))
+            }
+        }
+    }
+
+    @Test
     fun navBar() {
-        tessera.render("nav-bar", width = 360.dp) { TesseraNavBar() }
+        // One lambda for both renders, so the held-down state carries over.
+        val bar: @Composable () -> Unit = { TesseraNavBar() }
+        tessera.render("nav-bar", width = 360.dp, content = bar)
+        // Held down on start: the pressed button lights up.
+        tessera.compose.onNodeWithContentDescription("start").performTouchInput { down(center) }
+        tessera.render("nav-bar-pressed", width = 360.dp, content = bar)
     }
 
     @Test
     fun notificationPanel() {
         tessera.render("notification-panel") {
+            val state = rememberNotificationPanelState()
+            LaunchedEffect(Unit) { state.open() }
             NotificationPanel(
+                state = state,
                 toggles = listOf(
                     QuickToggle("Wi-Fi", true, TesseraIcons.Browser),
                     QuickToggle("Bluetooth", false, TesseraIcons.Share),
                     QuickToggle("Location", true, TesseraIcons.Pin),
-                    QuickToggle("Flashlight", false, TesseraIcons.Star),
+                    QuickToggle("mid", true, TesseraIcons.Brightness, id = "Brightness"),
                 ),
                 notifications = listOf(
                     NotificationItem("MESSAGING", "Alex", "Lunch tomorrow?", "2m ago", TesseraIcons.Messaging),
                     NotificationItem("CALENDAR", "Team standup", "Starting in 30 minutes", "28m ago", TesseraIcons.Calendar),
                 ),
                 onToggleClick = {},
-                onDismiss = {},
             )
         }
     }
@@ -236,6 +282,9 @@ class ControlRenders {
     fun letterHeaders() {
         tessera.render("letter-headers", width = 360.dp) {
             Column {
+                TesseraIconHeader(TesseraIcons.History, "recent", onClick = {})
+                Text("Maps", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
                 TesseraLetterHeader("A", onClick = {})
                 Text("Alex", fontFamily = TesseraFontFamily, fontSize = 24.sp, color = Color.White,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))

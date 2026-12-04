@@ -39,10 +39,17 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * The lock screen. [missedCalls], [messages] and [emails] are shown under the date when above zero,
+ * as on Windows Phone.
+ */
 @Composable
 fun LockScreen(
     onUnlock: () -> Unit,
     modifier: Modifier = Modifier,
+    missedCalls: Int = 0,
+    messages: Int = 0,
+    emails: Int = 0,
 ) {
     val now = remember { LocalDateTime.now() }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
@@ -148,9 +155,9 @@ fun LockScreen(
                     .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(25.dp),
             ) {
-                LockScreenStatusIcon(TesseraIcons.Phone, "2")
-                LockScreenStatusIcon(TesseraIcons.Messaging, "5")
-                LockScreenStatusIcon(TesseraIcons.Email, "12")
+                if (missedCalls > 0) LockScreenStatusIcon(TesseraIcons.Phone, missedCalls.toString())
+                if (messages > 0) LockScreenStatusIcon(TesseraIcons.Messaging, messages.toString())
+                if (emails > 0) LockScreenStatusIcon(TesseraIcons.Email, emails.toString())
             }
 
             Spacer(modifier = Modifier.height(10.dp))

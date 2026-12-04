@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Draws Tessera's status bar, action center and navigation bar, and presses back, home and recents.
+  It watches the list of windows on screen (not their content) to step aside for fullscreen apps.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/nav_bar_service_description"
+    android:notificationTimeout="0" />

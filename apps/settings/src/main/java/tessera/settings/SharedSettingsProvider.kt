@@ -19,8 +19,8 @@ class SharedSettingsProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor {
         val cursor = MatrixCursor(arrayOf(TesseraSettings.COLUMN_KEY, TesseraSettings.COLUMN_VALUE))
-        SettingsStore(requireContext()).all().forEach { (key, value) -> cursor.addRow(arrayOf(key, value)) }
-        cursor.setNotificationUri(requireContext().contentResolver, TesseraSettings.CONTENT_URI)
+        SettingsStore(checkNotNull(context)).all().forEach { (key, value) -> cursor.addRow(arrayOf(key, value)) }
+        cursor.setNotificationUri(checkNotNull(context).contentResolver, TesseraSettings.CONTENT_URI)
         return cursor
     }
 

@@ -151,6 +151,7 @@ To check that code follows the Tessera style (theme colours, square corners, Sel
 - [x] Pages, app bar and alphabetical lists in the framework; each reference app is its own app
 - [x] Shared settings: one accent colour and clock format for every Tessera app
 - [x] Light theme (dark, light or follow phone, chosen in Tessera Settings)
+- [x] System-wide status bar, action center and navigation bar without root (an accessibility service; turn it on in Tessera Settings > system bars)
 - [x] Pivots, scroll wheels, date and time pickers, list pickers and the message box in the framework
 - [ ] Our own text and icon basics, so Material styles never leak in
 - [x] Icons with a clear license: all icons are now Fluent UI System Icons (MIT)

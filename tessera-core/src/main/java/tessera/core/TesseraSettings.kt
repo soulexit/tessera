@@ -28,6 +28,8 @@ data class TesseraSharedSettings(
     val accent: Color,
     val clockFormat: ClockFormat,
     val themeMode: ThemeMode,
+    /** Whether Tessera's navigation bar vibrates when a button is touched. */
+    val navBarVibration: Boolean = true,
 ) {
     fun use24Hour(context: Context): Boolean = when (clockFormat) {
         ClockFormat.FollowPhone -> DateFormat.is24HourFormat(context)
@@ -50,6 +52,7 @@ object TesseraSettings {
     const val KEY_ACCENT = "accent"
     const val KEY_CLOCK_FORMAT = "clock_format"
     const val KEY_THEME = "theme"
+    const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 
@@ -72,6 +75,7 @@ object TesseraSettings {
             themeMode = values[KEY_THEME]
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                 ?: Defaults.themeMode,
+            navBarVibration = values[KEY_NAV_BAR_VIBRATION]?.toBooleanStrictOrNull() ?: Defaults.navBarVibration,
         )
     }
 

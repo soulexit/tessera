@@ -2,12 +2,10 @@ package tessera.launcher
 
 import android.Manifest
 import android.app.ActivityOptions
-import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.camera2.CameraManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -19,7 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,12 +59,9 @@ import java.util.Locale
 import tessera.core.LockScreen
 import tessera.core.TesseraAccents
 import tessera.core.TesseraIcons
-import tessera.core.TesseraNavBar
 import tessera.core.TesseraSystemBars
 import tessera.core.TesseraTheme
 import tessera.core.NotificationItem
-import tessera.core.NotificationPanel
-import tessera.core.QuickToggle
 import tessera.tiles.TileData
 import tessera.tiles.TileGrid
 import tessera.tiles.TileSize
@@ -95,57 +91,22 @@ class MainActivity : ComponentActivity() {
                 val colors = TesseraTheme.colors
                 val context = LocalContext.current
                 var locked by remember { mutableStateOf(true) }
-                var notificationPanelOpen by remember { mutableStateOf(false) }
                 val notificationState by NotificationStore.notifications.collectAsState()
-
-                val toggles = remember {
-                    mutableStateListOf(
-                        QuickToggle("Wi-Fi", true, TesseraIcons.Browser),
-                        QuickToggle("Bluetooth", false, TesseraIcons.Share),
-                        QuickToggle("Airplane", false, TesseraIcons.Star),
-                        QuickToggle("Location", true, TesseraIcons.Pin),
-                        QuickToggle("Rotation", false, TesseraIcons.Refresh),
-                        QuickToggle("Flashlight", false, TesseraIcons.Search),
-                        QuickToggle("Battery", false, TesseraIcons.Settings),
-                        QuickToggle("Hotspot", false, TesseraIcons.Browser),
-                    )
-                }
-
-                val demoNotifications = remember {
-                    listOf(
-                        NotificationItem(
-                            appName = "MESSAGING",
-                            title = "Mom",
-                            text = "Are you coming for dinner tonight?",
-                            time = "2m ago",
-                            iconRes = TesseraIcons.Messaging,
-                        ),
-                        NotificationItem(
-                            appName = "EMAIL",
-                            title = "Weekly Report",
-                            text = "Please review the attached report before Monday",
-                            time = "15m ago",
-                            iconRes = TesseraIcons.Email,
-                        ),
-                        NotificationItem(
-                            appName = "CALENDAR",
-                            title = "Team Standup",
-                            text = "Starting in 30 minutes — Conference Room B",
-                            time = "28m ago",
-                            iconRes = TesseraIcons.Calendar,
-                        ),
-                        NotificationItem(
-                            appName = "PHONE",
-                            title = "Missed Call",
-                            text = "+90 555 123 4567",
-                            time = "1h ago",
-                            iconRes = TesseraIcons.Phone,
-                        ),
-                    )
-                }
 
                 val scope = rememberCoroutineScope()
                 val apps = remember { getInstalledApps(context) }
+                val recentStore = remember { RecentAppsStore(context) }
+                var recentRevision by remember { mutableStateOf(0) }
+                val recentApps = remember(apps, recentRevision) {
+                    recentStore.recent().mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }.take(RECENT_APP_COUNT)
+                }
+                // Real notifications for the lock screen counts (Tessera needs notification access).
+                val activeNotifications by NotificationStore.list.collectAsState()
+                val lockCounts = remember(activeNotifications) { NotificationStore.lockScreenCounts(context, activeNotifications) }
+                val openedApp: (String) -> Unit = { pkg ->
+                    recentStore.opened(pkg)
+                    recentRevision++
+                }
                 val pinnedStore = remember { PinnedTileStore(context) }
                 val pagerState = rememberPagerState(initialPage = 0) { 2 }
                 var pinnedRevision by remember { mutableStateOf(0) }
@@ -306,7 +267,10 @@ class MainActivity : ComponentActivity() {
                                                 val intent = tile.packageName
                                                     ?.let { context.packageManager.getLaunchIntentForPackage(it) }
                                                     ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                if (intent != null) context.startActivity(intent, noTransition)
+                                                if (intent != null) {
+                                                    context.startActivity(intent, noTransition)
+                                                    tile.packageName?.let(openedApp)
+                                                }
                                             }
                                         },
                                         endContent = {
@@ -336,12 +300,14 @@ class MainActivity : ComponentActivity() {
                             1 -> {
                                 AppListScreen(
                                     apps = apps,
+                                    recentApps = recentApps,
                                     onAppClick = { app ->
                                         val launchIntent = context.packageManager
                                             .getLaunchIntentForPackage(app.packageName)
                                         if (launchIntent != null) {
                                             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             context.startActivity(launchIntent)
+                                            openedApp(app.packageName)
                                         }
                                     },
                                     onPinApp = { app ->
@@ -358,120 +324,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    TesseraNavBar(
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-
-                    // Swipe-down zone below status bar
-                    // Off in edit mode: it would swallow taps on the top row's corner buttons.
-                    if (!locked && !notificationPanelOpen && editingTileId == null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .statusBarsPadding()
-                                .height(60.dp)
-                                .align(Alignment.TopCenter)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures { _, dragAmount ->
-                                        if (dragAmount > 8f) {
-                                            notificationPanelOpen = true
-                                        }
-                                    }
-                                },
-                        )
-                    }
-
-                    // Notification panel
-                    if (notificationPanelOpen) {
-                        NotificationPanel(
-                            toggles = toggles,
-                            notifications = demoNotifications,
-                            onToggleClick = { index ->
-                                val toggle = toggles[index]
-                                when (toggle.label) {
-                                    "Wi-Fi" -> {
-                                        context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
-                                    }
-                                    "Bluetooth" -> {
-                                        try {
-                                            val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-                                            val adapter = btManager.adapter
-                                            if (adapter != null) {
-                                                if (adapter.isEnabled) {
-                                                    @Suppress("DEPRECATION")
-                                                    adapter.disable()
-                                                } else {
-                                                    @Suppress("DEPRECATION")
-                                                    adapter.enable()
-                                                }
-                                                toggles[index] = toggle.copy(active = !toggle.active)
-                                            }
-                                        } catch (_: SecurityException) {
-                                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                                        }
-                                    }
-                                    "Airplane" -> {
-                                        context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
-                                    }
-                                    "Location" -> {
-                                        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                                    }
-                                    "Rotation" -> {
-                                        try {
-                                            val current = Settings.System.getInt(
-                                                context.contentResolver,
-                                                Settings.System.ACCELEROMETER_ROTATION, 0
-                                            )
-                                            Settings.System.putInt(
-                                                context.contentResolver,
-                                                Settings.System.ACCELEROMETER_ROTATION,
-                                                if (current == 1) 0 else 1,
-                                            )
-                                            toggles[index] = toggle.copy(active = current != 1)
-                                        } catch (_: Exception) {
-                                            context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-                                        }
-                                    }
-                                    "Flashlight" -> {
-                                        try {
-                                            val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                                            val cameraId = cameraManager.cameraIdList[0]
-                                            val newState = !toggle.active
-                                            cameraManager.setTorchMode(cameraId, newState)
-                                            toggles[index] = toggle.copy(active = newState)
-                                        } catch (_: Exception) {
-                                            Toast.makeText(context, "Flashlight unavailable", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                    "Battery" -> {
-                                        context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
-                                    }
-                                    "Hotspot" -> {
-                                        context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-                                    }
-                                    else -> {
-                                        toggles[index] = toggle.copy(active = !toggle.active)
-                                    }
-                                }
-                            },
-                            onDismiss = { notificationPanelOpen = false },
-                            onClearAll = {
-                                // Clear notifications would require dismissing via NotificationListenerService
-                                Toast.makeText(context, "Notifications cleared", Toast.LENGTH_SHORT).show()
-                            },
-                            onAllSettings = {
-                                context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                            },
-                        )
-                    }
-
                     if (locked) {
-                        LockScreen(onUnlock = { locked = false })
+                        LockScreen(
+                            onUnlock = { locked = false },
+                            missedCalls = lockCounts.calls,
+                            messages = lockCounts.messages,
+                            emails = lockCounts.emails,
+                        )
                     }
-                    // The lock screen and notification panel are always dark, even over a light start screen.
-                    if (locked || notificationPanelOpen) TesseraSystemBars(dark = true)
+                    // The lock screen is always dark, even over a light start screen.
+                    if (locked) TesseraSystemBars(dark = true)
                 }
             }
         }
     }
 }
+

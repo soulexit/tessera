@@ -2,7 +2,7 @@ package tessera.core
 
 import androidx.annotation.DrawableRes
 
-/** Icons from Fluent UI System Icons (MIT, see licenses/). Tile and app icons are filled, actions are outlined. */
+/** Icons from Fluent UI System Icons (MIT, see licenses/), except StartButton, drawn for Tessera. Tile and app icons are filled, actions are outlined. */
 object TesseraIcons {
     @DrawableRes val Phone = R.drawable.ic_tessera_phone
     @DrawableRes val People = R.drawable.ic_tessera_people
@@ -41,6 +41,12 @@ object TesseraIcons {
     @DrawableRes val Resize = R.drawable.ic_tessera_resize
     @DrawableRes val Unpin = R.drawable.ic_tessera_unpin
     @DrawableRes val Animation = R.drawable.ic_tessera_animation
+    @DrawableRes val Brightness = R.drawable.ic_tessera_brightness
+    @DrawableRes val History = R.drawable.ic_tessera_history
+    @DrawableRes val Recents = R.drawable.ic_tessera_recents
+
+    /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
+    @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
 
     /** Every icon by name, for catalogues and icon pickers. */
     val all: Map<String, Int> = linkedMapOf(
@@ -81,5 +87,9 @@ object TesseraIcons {
         "Resize" to Resize,
         "Unpin" to Unpin,
         "Animation" to Animation,
+        "Brightness" to Brightness,
+        "History" to History,
+        "Recents" to Recents,
+        "StartButton" to StartButton,
     )
 }

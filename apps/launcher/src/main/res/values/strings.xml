@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_bar_service_label">Tessera system bars</string>
+    <string name="nav_bar_service_description">Shows Tessera\'s status bar, action center and navigation bar in place of Android\'s. It draws the bars, presses back, home and recent apps, and watches which windows are on screen so the bars step aside for fullscreen apps. It doesn\'t read what\'s in other apps\' windows.</string>
+</resources>

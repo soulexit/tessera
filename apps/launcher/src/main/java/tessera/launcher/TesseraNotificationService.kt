@@ -1,7 +1,15 @@
 package tessera.launcher
 
+import android.app.ActivityOptions
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Context
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.telecom.TelecomManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,39 +20,137 @@ data class AppNotificationState(
     val lastText: String? = null,
 )
 
+/** One notification as the action center shows it. */
+data class ActiveNotification(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val postTime: Long,
+    val smallIcon: Icon?,
+    val contentIntent: PendingIntent?,
+    val autoCancel: Boolean,
+    val category: String?,
+)
+
+/** What the lock screen counts, like Windows Phone's: missed calls, messages, emails. */
+data class LockScreenCounts(val calls: Int = 0, val messages: Int = 0, val emails: Int = 0)
+
+/** Notifications from the listener service, for tiles, the action center and the lock screen. */
 object NotificationStore {
+    private val _list = MutableStateFlow<List<ActiveNotification>>(emptyList())
+
+    /** Newest first; no ongoing ones (music, downloads) or group summaries. */
+    val list: StateFlow<List<ActiveNotification>> = _list.asStateFlow()
+
     private val _notifications = MutableStateFlow<Map<String, AppNotificationState>>(emptyMap())
+
+    /** Per app, for tile badges and live text. */
     val notifications: StateFlow<Map<String, AppNotificationState>> = _notifications.asStateFlow()
 
-    fun update(active: Array<StatusBarNotification>) {
-        val grouped = active
-            .filter { !it.isOngoing }
-            .groupBy { it.packageName }
+    private val _connected = MutableStateFlow(false)
 
-        val map = grouped.mapValues { (_, sbns) ->
-            val latest = sbns.maxByOrNull { it.postTime }
-            val extras = latest?.notification?.extras
-            AppNotificationState(
-                count = sbns.size,
-                lastTitle = extras?.getCharSequence("android.title")?.toString(),
-                lastText = extras?.getCharSequence("android.text")?.toString(),
+    /** False until Tessera has notification access and Android has connected the listener. */
+    val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+    internal var service: TesseraNotificationService? = null
+        set(value) {
+            field = value
+            _connected.value = value != null
+        }
+
+    fun update(active: Array<StatusBarNotification>?) {
+        val shown = active.orEmpty()
+            .filter { !it.isOngoing && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .sortedByDescending { it.postTime }
+
+        _list.value = shown.map { sbn ->
+            val n = sbn.notification
+            val extras = n.extras
+            ActiveNotification(
+                key = sbn.key,
+                packageName = sbn.packageName,
+                title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
+                    ?.toString().orEmpty(),
+                postTime = sbn.postTime,
+                smallIcon = n.smallIcon,
+                contentIntent = n.contentIntent,
+                autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
+                category = n.category,
             )
         }
-        _notifications.value = map
+
+        _notifications.value = shown.groupBy { it.packageName }.mapValues { (_, sbns) ->
+            val extras = sbns.first().notification.extras
+            AppNotificationState(
+                count = sbns.size,
+                lastTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+                lastText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            )
+        }
+    }
+
+    /** Opens what the notification points to, and removes it if its app asked for that. */
+    fun open(context: Context, notification: ActiveNotification) {
+        val intent = notification.contentIntent
+        if (intent != null) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    // Android 14+ only lets another app's PendingIntent start an activity if we say so.
+                    val options = ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    intent.send(context, 0, null, null, null, null, options.toBundle())
+                } else {
+                    intent.send()
+                }
+            }
+        } else {
+            context.packageManager.getLaunchIntentForPackage(notification.packageName)
+                ?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        if (notification.autoCancel) service?.cancelNotification(notification.key)
+    }
+
+    /** Clears every notification that can be cleared (as the system shade's "clear all" does). */
+    fun clearAll() {
+        service?.cancelAllNotifications()
+    }
+
+    fun lockScreenCounts(context: Context, list: List<ActiveNotification>): LockScreenCounts {
+        val dialer = runCatching { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
+        val sms = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+        var calls = 0
+        var messages = 0
+        var emails = 0
+        for (n in list) {
+            when {
+                n.category == Notification.CATEGORY_MISSED_CALL ||
+                    (n.packageName == dialer && n.category != Notification.CATEGORY_CALL) -> calls++
+                n.category == Notification.CATEGORY_MESSAGE || n.packageName == sms -> messages++
+                n.category == Notification.CATEGORY_EMAIL -> emails++
+            }
+        }
+        return LockScreenCounts(calls, messages, emails)
     }
 }
 
 class TesseraNotificationService : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        NotificationStore.service = this
+        NotificationStore.update(activeNotifications)
+    }
+
+    override fun onListenerDisconnected() {
+        NotificationStore.service = null
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         NotificationStore.update(activeNotifications)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        NotificationStore.update(activeNotifications)
-    }
-
-    override fun onListenerConnected() {
         NotificationStore.update(activeNotifications)
     }
 }

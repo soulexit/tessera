@@ -2,11 +2,14 @@ package tessera.core
 
 // Phone shell: always dark, like Windows Phone's, whatever the app theme. tessera-check: allow-file hard-coded-color
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,76 +23,192 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import kotlin.coroutines.EmptyCoroutineContext
 
+/** A quick action tile. [id] identifies it in callbacks; [label] is what's shown (it may change, e.g. "mid"). */
 data class QuickToggle(
     val label: String,
     val active: Boolean = false,
     val iconRes: Int = 0,
+    val id: String = label,
 )
 
+/**
+ * A notification row. [icon] is the posting app's own small icon when there is one (drawn in the
+ * accent colour); otherwise [iconRes]. [key] identifies it in [NotificationPanel]'s callbacks.
+ */
 data class NotificationItem(
     val appName: String,
     val title: String,
     val text: String,
     val time: String,
     val iconRes: Int = 0,
+    val icon: ImageBitmap? = null,
+    val key: String = "",
 )
 
+/**
+ * Where the notification panel is: 0 = hidden above the screen, 1 = fully open. Drags move it with
+ * the finger; letting go opens it (past a third, or a downward flick) or puts it away.
+ */
+@Stable
+class NotificationPanelState(private val scope: CoroutineScope) {
+    var progress by mutableFloatStateOf(0f)
+        private set
+
+    /** True while any part of the panel is on screen. */
+    val isVisible: Boolean get() = progress > 0f
+
+    /**
+     * Pixels a finger travels for a full open. The panel sets this to its height once laid out;
+     * set it yourself if the panel isn't laid out before the first pull (e.g. in its own window).
+     */
+    var travelPx = 1f
+    private var animation: Job? = null
+
+    fun dragBy(deltaPx: Float) {
+        animation?.cancel()
+        progress = (progress + deltaPx / travelPx).coerceIn(0f, 1f)
+    }
+
+    /** Ends a drag: [velocityPx] is the finger's speed in px/s, positive downwards. */
+    fun settle(velocityPx: Float) {
+        val screensPerSecond = velocityPx / travelPx
+        val open = when {
+            screensPerSecond > FLICK_SPEED -> true
+            screensPerSecond < -FLICK_SPEED -> false
+            else -> progress > OPEN_THRESHOLD
+        }
+        animateTo(if (open) 1f else 0f)
+    }
+
+    fun open() = animateTo(1f)
+
+    fun close() = animateTo(0f)
+
+    private fun animateTo(target: Float) {
+        animation?.cancel()
+        val distance = kotlin.math.abs(target - progress)
+        if (distance == 0f) return
+        // Animations need a frame clock; Compose's scopes have one, a service's own scope doesn't.
+        val clock = if (scope.coroutineContext[MonotonicFrameClock] == null) AndroidUiDispatcher.Main else EmptyCoroutineContext
+        animation = scope.launch(clock) {
+            animate(
+                initialValue = progress,
+                targetValue = target,
+                animationSpec = tween((FULL_SLIDE_MS * distance).toInt().coerceAtLeast(120), easing = FastOutSlowInEasing),
+            ) { value, _ -> progress = value }
+        }
+    }
+
+    private companion object {
+        const val OPEN_THRESHOLD = 0.33f
+        const val FLICK_SPEED = 1.2f
+        const val FULL_SLIDE_MS = 320
+    }
+}
+
+@Composable
+fun rememberNotificationPanelState(): NotificationPanelState {
+    val scope = rememberCoroutineScope()
+    return remember { NotificationPanelState(scope) }
+}
+
+/**
+ * Makes this area pull the notification panel down, e.g. a strip under the status bar.
+ * (The status bar itself belongs to the system, so a pull has to start just below it.)
+ */
+fun Modifier.pullsDownNotificationPanel(state: NotificationPanelState, enabled: Boolean = true): Modifier = composed {
+    draggable(
+        state = rememberDraggableState { state.dragBy(it) },
+        orientation = Orientation.Vertical,
+        enabled = enabled,
+        onDragStopped = { velocity -> state.settle(velocity) },
+    )
+}
+
+/**
+ * Windows Phone's action center: quick actions on top, notifications below. While [state] is hidden
+ * it waits above the screen (laid out, so a pull knows its height, but out of sight and out of reach).
+ */
 @Composable
 fun NotificationPanel(
+    state: NotificationPanelState,
     toggles: List<QuickToggle>,
     notifications: List<NotificationItem>,
-    onToggleClick: (Int) -> Unit,
-    onDismiss: () -> Unit,
+    onToggleClick: (QuickToggle) -> Unit,
+    onNotificationClick: (NotificationItem) -> Unit = {},
     onClearAll: () -> Unit = {},
     onAllSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = TesseraTheme.colors
-    val offsetY = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var panelHeight by remember { mutableStateOf(0f) }
-    var animatedIn by remember { mutableStateOf(false) }
+    // The notification list scrolls; once it can't go further, the rest of the drag moves the panel.
+    val listOverscroll = remember(state) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.Drag || available.y == 0f) return Offset.Zero
+                if (available.y > 0f && state.progress >= 1f) return Offset.Zero
+                state.dragBy(available.y)
+                return Offset(0f, available.y)
+            }
 
-    androidx.compose.runtime.LaunchedEffect(panelHeight) {
-        if (panelHeight > 0f && !animatedIn) {
-            animatedIn = true
-            offsetY.snapTo(-panelHeight)
-            offsetY.animateTo(0f, animationSpec = tween(400))
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (state.progress >= 1f) return Velocity.Zero
+                state.settle(available.y)
+                return available
+            }
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { panelHeight = it.height.toFloat() }
-            .graphicsLayer {
-                translationY = offsetY.value.coerceAtMost(0f).coerceAtLeast(-size.height)
-            }
+            .onSizeChanged { state.travelPx = it.height.toFloat().coerceAtLeast(1f) }
+            .graphicsLayer { translationY = -(1f - state.progress) * size.height }
             .background(Color(0xFF1A1A1A))
+            .nestedScroll(listOverscroll)
+            // Drag anywhere else to push it back up.
+            .draggable(
+                state = rememberDraggableState { state.dragBy(it) },
+                orientation = Orientation.Vertical,
+                onDragStopped = { state.settle(it) },
+            )
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
@@ -100,101 +219,34 @@ fun NotificationPanel(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Quick toggles
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                toggles.take(4).forEach { toggle ->
-                    val bgColor = if (toggle.active) colors.accent else Color(0xFF333333)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(70.dp)
-                            .background(bgColor)
-                            .clickable { onToggleClick(toggles.indexOf(toggle)) }
-                            .padding(8.dp),
-                    ) {
-                        if (toggle.iconRes != 0) {
-                            Icon(
-                                painter = painterResource(toggle.iconRes),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .size(20.dp),
-                            )
-                        }
-                        Text(
-                            text = toggle.label,
-                            fontFamily = TesseraFontFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 13.sp,
-                            color = Color.White,
-                            modifier = Modifier.align(Alignment.BottomStart),
-                        )
-                    }
-                }
-            }
-
-            if (expanded && toggles.size > 4) {
-                Spacer(modifier = Modifier.height(4.dp))
+            val rows = toggles.chunked(TOGGLES_PER_ROW)
+            (if (expanded) rows else rows.take(1)).forEachIndexed { i, row ->
+                if (i > 0) Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    toggles.drop(4).forEach { toggle ->
-                        val bgColor = if (toggle.active) colors.accent else Color(0xFF333333)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(70.dp)
-                                .background(bgColor)
-                                .clickable { onToggleClick(toggles.indexOf(toggle)) }
-                                .padding(8.dp),
-                        ) {
-                            if (toggle.iconRes != 0) {
-                                Icon(
-                                    painter = painterResource(toggle.iconRes),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .size(20.dp),
-                                )
-                            }
-                            Text(
-                                text = toggle.label,
-                                fontFamily = TesseraFontFamily,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 13.sp,
-                                color = Color.White,
-                                modifier = Modifier.align(Alignment.BottomStart),
-                            )
-                        }
-                    }
-                    // Fill remaining slots so layout stays even
-                    val remaining = 4 - (toggles.size - 4)
-                    repeat(remaining.coerceAtLeast(0)) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+                    row.forEach { toggle -> ToggleTile(toggle, Modifier.weight(1f)) { onToggleClick(toggle) } }
+                    // Keep a short last row on the same grid.
+                    repeat(TOGGLES_PER_ROW - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Expand/collapse link
-            Text(
-                text = if (expanded) "collapse" else "expand",
-                fontFamily = TesseraFontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 14.sp,
-                color = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clickable { expanded = !expanded }
-                    .padding(vertical = 8.dp),
-            )
+            if (rows.size > 1) {
+                Text(
+                    text = if (expanded) "collapse" else "expand",
+                    fontFamily = TesseraFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .clickable { expanded = !expanded }
+                        .padding(vertical = 8.dp),
+                )
+            }
 
             // Action row: clear all (left) + all settings (right)
             Row(
@@ -203,48 +255,8 @@ fun NotificationPanel(
                     .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier
-                        .clickable { onClearAll() }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(TesseraIcons.Delete),
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "clear all",
-                        fontFamily = TesseraFontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .clickable { onAllSettings() }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(TesseraIcons.Settings),
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "all settings",
-                        fontFamily = TesseraFontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                    )
-                }
+                PanelAction(TesseraIcons.Delete, "clear all", onClearAll)
+                PanelAction(TesseraIcons.Settings, "all settings", onAllSettings)
             }
 
             // Notifications
@@ -264,48 +276,83 @@ fun NotificationPanel(
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    items(notifications) { notification ->
-                        NotificationRow(notification, colors)
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(notifications, key = { it.key.ifEmpty { it.hashCode().toString() } }) { notification ->
+                        NotificationRow(notification, colors) { onNotificationClick(notification) }
                     }
                 }
             }
 
+            Spacer(modifier = Modifier.height(HANDLE_HEIGHT))
         }
 
-        // Swipe handle
+        // The accent handle at the bottom, as on Windows Phone.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp)
+                .height(HANDLE_HEIGHT)
                 .align(Alignment.BottomCenter)
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                if (offsetY.value < -panelHeight * 0.35f) {
-                                    offsetY.animateTo(
-                                        -panelHeight,
-                                        animationSpec = tween(450),
-                                    )
-                                    onDismiss()
-                                } else {
-                                    offsetY.animateTo(0f, animationSpec = tween(400))
-                                }
-                            }
-                        },
-                        onVerticalDrag = { _, dragAmount ->
-                            scope.launch {
-                                val newValue = (offsetY.value + dragAmount).coerceAtMost(0f)
-                                offsetY.snapTo(newValue)
-                            }
-                        },
-                    )
-                }
                 .background(colors.accent),
+        )
+    }
+}
+
+private const val TOGGLES_PER_ROW = 4
+private val HANDLE_HEIGHT = 28.dp
+
+@Composable
+private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .height(70.dp)
+            .background(if (toggle.active) TesseraTheme.colors.accent else Color(0xFF333333))
+            .clickable { onClick() }
+            .padding(8.dp),
+    ) {
+        if (toggle.iconRes != 0) {
+            Icon(
+                painter = painterResource(toggle.iconRes),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .size(20.dp),
+            )
+        }
+        Text(
+            text = toggle.label,
+            fontFamily = TesseraFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 13.sp,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+    }
+}
+
+@Composable
+private fun PanelAction(icon: Int, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            fontFamily = TesseraFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 14.sp,
+            color = Color.White.copy(alpha = 0.6f),
         )
     }
 }
@@ -314,23 +361,33 @@ fun NotificationPanel(
 private fun NotificationRow(
     notification: NotificationItem,
     colors: TesseraColorScheme,
+    onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { }
+            .clickable { onClick() }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        if (notification.iconRes != 0) {
-            Icon(
-                painter = painterResource(notification.iconRes),
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
+        // Always the same slot, so titles line up even when an app has no icon.
+        Box(modifier = Modifier.size(24.dp)) {
+            when {
+                notification.icon != null -> Icon(
+                    bitmap = notification.icon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(24.dp),
+                )
+                notification.iconRes != 0 -> Icon(
+                    painter = painterResource(notification.iconRes),
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(

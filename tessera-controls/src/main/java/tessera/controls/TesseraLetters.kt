@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.annotation.DrawableRes
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,36 @@ fun TesseraLetterHeader(
             fontSize = 26.sp,
             color = accent,
             modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+        )
+    }
+}
+
+/**
+ * A group header showing an icon instead of a letter, e.g. a history icon over recently used items.
+ * Same accent-outlined square as [TesseraLetterHeader]; [description] is for accessibility only.
+ */
+@Composable
+fun TesseraIconHeader(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val accent = TesseraTheme.colors.accent
+    Box(
+        modifier = Modifier
+            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+            .size(40.dp)
+            .border(2.dp, accent)
+            .clickable { onClick() },
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = accent,
+            modifier = Modifier
+                .padding(start = 7.dp, bottom = 7.dp)
+                .size(20.dp),
         )
     }
 }

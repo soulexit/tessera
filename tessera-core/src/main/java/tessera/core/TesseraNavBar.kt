@@ -7,85 +7,74 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/**
+ * Windows Phone's navigation bar: back, start and recent apps. Give it [height] to match the space
+ * it fills; add `Modifier.navigationBarsPadding()` when it should sit above Android's own bar.
+ * A pressed button lights up as a flat rectangle; [onTouchDown] runs as a finger lands on any
+ * button (e.g. for vibration), and the button's action when it lifts.
+ */
 @Composable
 fun TesseraNavBar(
     onBack: () -> Unit = {},
     onStart: () -> Unit = {},
-    onSearch: () -> Unit = {},
+    onRecents: () -> Unit = {},
     modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
+    onTouchDown: () -> Unit = {},
 ) {
-    val colors = TesseraTheme.colors
-
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.85f))
-            .navigationBarsPadding()
-            .height(72.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .background(Color.Black)
+            .height(height),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavBarButton(onClick = onBack) {
-            Icon(
-                painter = painterResource(TesseraIcons.Back),
-                contentDescription = "Back",
-                tint = colors.textPrimary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        NavBarButton(onClick = onStart) {
-            Icon(
-                painter = painterResource(TesseraIcons.Start),
-                contentDescription = "Start",
-                tint = colors.textPrimary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        NavBarButton(onClick = onSearch) {
-            Icon(
-                painter = painterResource(TesseraIcons.Search),
-                contentDescription = "Search",
-                tint = colors.textPrimary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack)
+        NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart)
+        NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents)
     }
 }
 
 @Composable
-private fun NavBarButton(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-) {
+private fun RowScope.NavBarButton(icon: Int, description: String, onTouchDown: () -> Unit, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    LaunchedEffect(pressed) { if (pressed) onTouchDown() }
     Box(
         modifier = Modifier
-            .size(60.dp)
-            .clip(CircleShape) // Round touch area, never drawn. tessera-check: allow rounded-corners
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
+            .weight(1f)
+            .fillMaxHeight()
+            // Windows Phone's pressed state: the whole button lit as a flat rectangle, no ripple.
+            .background(if (pressed) Color.White.copy(alpha = PRESSED_ALPHA) else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
+
+private const val PRESSED_ALPHA = 0.2f

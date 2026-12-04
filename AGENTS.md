@@ -7,12 +7,12 @@ Windows Phone, plus reference apps built only from it. Read this before changing
 
 | Path | What it is |
 |---|---|
-| `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons` |
-| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraLetterHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
+| `tessera-core` | `TesseraTheme` (colours, Selawik typography, shared settings), `TesseraIcons`, phone shell pieces: `TesseraStatusBar`, `NotificationPanel` (action center), `TesseraNavBar`, `LockScreen` |
+| `tessera-controls` | `TesseraPage`, `TesseraPivot`, `TesseraAppBar`, `TesseraAppBarButton`, `TesseraDatePickerPage`, `TesseraTimePickerPage`, `TesseraScrollWheel`, `TesseraListPickerPage`, `TesseraMessageBox`, `TesseraLetterHeader`, `TesseraIconHeader`, `TesseraLetterPicker`, fields, `TesseraToggleSwitch` |
 | `tessera-tiles` | `TileGrid`, `Tile`, `TileData`: live tiles, edit mode, turnstile |
 | `tessera-testing` | `TesseraRender`: renders UI and animations to PNG on the computer |
 | `tessera-check` | Style checker behind `./gradlew tesseraCheck` |
-| `apps/*` | Reference apps: launcher, calendar, messaging, people, settings |
+| `apps/*` | Reference apps: launcher, calendar, messaging, people, settings. The launcher also hosts `NavBarService`, the accessibility service that draws the shell's status bar, action center and navigation bar over Android's (no root) |
 
 ## Build
 
@@ -77,6 +77,10 @@ When breaking a rule is right (an always-dark lock screen, a Metro circle), say 
 ending `tessera-check: allow <rule>` on the line or the line above; `allow-file <rule>` covers a
 whole file. Don't use it just to silence the checker.
 
+Also run Android lint on the modules you touched (e.g. `./gradlew :apps:launcher:lintDebug`). Tessera
+supports Android 10 (API 29), and lint's `NewApi` check is what catches calls that only exist on
+newer Android; an Android 10 phone crashed on one (`ContentProvider.requireContext()`, API 30).
+
 ## Rules
 
 - Colours come only from `TesseraTheme.colors` (accent and dark/light follow Tessera Settings). Never hard-code `Color.White`/`Color.Black`: use `textPrimary`, `textSecondary`, `textTertiary`, and `textOnAccent` on accent backgrounds.
@@ -98,3 +102,5 @@ whole file. Don't use it just to silence the checker.
 - **`captureToImage` hangs under Robolectric here.** `TesseraRender` draws the window itself; use it instead.
 - **State changed from a test needs a nudge.** With the clock under manual control, Compose may not notice a state write from test code until a frame later; call `Snapshot.sendApplyNotifications()` after writing (`TesseraRender` does this for its own content swaps).
 - **Pagers centre short pages.** `HorizontalPager` centres page content vertically by default; `TesseraPivot` aligns it to the top, as Windows Phone did.
+- **Overlays outside an activity need a frame clock.** Compose animations started from a service's own coroutine scope crash ("A MonotonicFrameClock is not available"); use `AndroidUiDispatcher.Main`. `NotificationPanelState` does this itself.
+- **Android's shade wins the top edge.** System UI catches pulls from the top before any overlay; `NavBarService` sees the full-height shade window appear, closes it and opens Tessera's action center (never while the phone is locked).

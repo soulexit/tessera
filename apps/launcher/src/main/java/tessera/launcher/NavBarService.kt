@@ -1,0 +1,435 @@
+package tessera.launcher
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import tessera.core.NotificationPanel
+import tessera.core.NotificationPanelState
+import tessera.core.StatusBarState
+import tessera.core.TesseraNavBar
+import tessera.core.TesseraStatusBar
+import tessera.core.TesseraTheme
+import tessera.core.pullsDownNotificationPanel
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Tessera's system bars for the whole phone, without root: an accessibility service draws a status
+ * bar, the action center and a navigation bar over Android's own, and presses back, home and recents.
+ * The user turns it on in Android's accessibility settings (Tessera Settings > system bars leads there).
+ *
+ * Each bar covers Android's matching bar exactly, so apps keep their layout. The service watches
+ * the list of windows on screen (not what's in them): when an app goes fullscreen, Android's bars
+ * leave that list, and Tessera's step aside with them.
+ */
+class NavBarService : AccessibilityService() {
+    // Compose's UI dispatcher carries a frame clock, which the action center's animations need.
+    private val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
+    private val windowManager by lazy { getSystemService(WindowManager::class.java) }
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+    private val monitor by lazy { StatusMonitor(this) }
+    private val quickActions by lazy { QuickActions(this) }
+    private val notificationItems by lazy { NotificationItems(this) }
+    private val panelState = NotificationPanelState(scope)
+
+    private var statusBar: Overlay? = null
+    private var navBar: Overlay? = null
+    private var panel: Overlay? = null
+
+    // What Android's own bars are doing, from the window list. Shown until we know otherwise.
+    private var systemStatusBarShown = true
+    private var systemNavBarShown = true
+    private var shadeWasOpen = false
+    private var shadeCloser: kotlinx.coroutines.Job? = null
+
+    // The action center must not open over Android's lock screen: it would show notifications to anyone.
+    private var locked by mutableStateOf(false)
+    private var unlockedAt = 0L
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) unlockedAt = System.currentTimeMillis()
+            updateLocked()
+        }
+    }
+
+    override fun onServiceConnected() {
+        _running.value = true
+        monitor.start()
+        registerReceiver(screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
+        updateLocked()
+        // The action center has its own window, there only while it's pulled down.
+        scope.launch {
+            snapshotFlow { panelState.isVisible }.collect { visible -> if (visible) showPanel() else removePanel() }
+        }
+        updateBars()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Sizes change with rotation; build the bars again.
+        panelState.close()
+        removePanel()
+        statusBar?.remove(); statusBar = null
+        navBar?.remove(); navBar = null
+        updateBars()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val screen = screenSize()
+        val system = runCatching { windows }.getOrDefault(emptyList())
+            .filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }
+            .map { Rect().also(it::getBoundsInScreen) }
+        updateLocked()
+        // Android's notification shade (and its lock screen) is a full-height system window.
+        val shadeOpen = system.any { it.top <= 0 && it.height() >= screen.height() * 8 / 10 }
+        val shadeJustOpened = shadeOpen && !shadeWasOpen
+        shadeWasOpen = shadeOpen
+        if (shadeOpen) {
+            // Android catches pulls from the top edge before any overlay can, so its shade opens
+            // first. Unlocked, swap it for Tessera's action center. (Just after unlocking, the
+            // same window is the lock screen going away, so leave it alone then.)
+            val justUnlocked = System.currentTimeMillis() - unlockedAt < UNLOCK_GRACE_MS
+            // Only when it first appears: if Android keeps it open anyway, don't keep reopening ours.
+            if (shadeJustOpened && !locked && !justUnlocked) {
+                panelState.open()
+                closeSystemShade()
+            }
+            // The shade hides Android's bars from the list; ours keep their place meanwhile.
+            return
+        }
+        // Android's bars are short system windows along the top and bottom edges.
+        systemStatusBarShown = system.any { it.top <= 0 && it.height() in 1..screen.height() / 8 }
+        systemNavBarShown = system.any { it.bottom >= screen.height() && it.height() in 1..screen.height() / 8 }
+        updateBars()
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        panelState.close()
+        removePanel()
+        statusBar?.remove()
+        navBar?.remove()
+        runCatching { unregisterReceiver(screenReceiver) }
+        monitor.stop()
+        scope.cancel()
+        _running.value = false
+        super.onDestroy()
+    }
+
+    // Android ignores the close while a finger is still dragging its shade, so keep asking until
+    // its window is gone (or give up after a few seconds). Android 12+ has a "close the shade"
+    // action; before that, Back closes it too. Back would also go back in the app below, so it's
+    // only pressed while the shade is still there.
+    private fun closeSystemShade() {
+        shadeCloser?.cancel()
+        shadeCloser = scope.launch {
+            repeat(SHADE_CLOSE_TRIES) {
+                if (!systemShadeListed()) return@launch
+                if (Build.VERSION.SDK_INT >= 31) {
+                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                    delay(SHADE_CLOSE_INTERVAL_MS)
+                } else {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    // Let the shade finish closing before looking again, so a second Back can't
+                    // reach the app underneath.
+                    delay(SHADE_BACK_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
+    private fun systemShadeListed(): Boolean {
+        val screen = screenSize()
+        return runCatching { windows }.getOrDefault(emptyList()).any {
+            val r = Rect().also(it::getBoundsInScreen)
+            it.type == AccessibilityWindowInfo.TYPE_SYSTEM && r.top <= 0 && r.height() >= screen.height() * 8 / 10
+        }
+    }
+
+    private fun updateLocked() {
+        locked = keyguard?.isKeyguardLocked == true
+        if (locked && panelState.isVisible) panelState.close()
+    }
+
+    private fun updateBars() {
+        if (systemStatusBarShown && statusBar == null) {
+            statusBar = Overlay(statusBarHeight(), Gravity.TOP) { StatusBarContent(it) }
+        } else if (!systemStatusBarShown && statusBar != null) {
+            panelState.close()
+            statusBar?.remove(); statusBar = null
+        }
+        if (systemNavBarShown && navBar == null) {
+            navBar = Overlay(navBarHeight(), Gravity.BOTTOM) { NavBarContent(it) }
+        } else if (!systemNavBarShown && navBar != null) {
+            navBar?.remove(); navBar = null
+        }
+        // The panel's window only exists while it's pulled, so tell the pull its full distance now.
+        panelState.travelPx = panelHeight().toFloat()
+    }
+
+    // Between the two bars, so they stay in view while it's open.
+    private fun showPanel() {
+        if (panel != null) return
+        val top = if (statusBar != null) statusBarHeight() else 0
+        panel = Overlay(panelHeight(), Gravity.TOP, y = top) { PanelContent() }
+    }
+
+    private fun panelHeight(): Int {
+        val top = if (statusBar != null) statusBarHeight() else 0
+        val bottom = if (navBar != null) navBarHeight() else 0
+        return (screenSize().height() - top - bottom).coerceAtLeast(1)
+    }
+
+    private fun removePanel() {
+        panel?.remove()
+        panel = null
+    }
+
+    @Composable
+    private fun StatusBarContent(heightPx: Int) {
+        val status by monitor.status.collectAsState()
+        val notifications by NotificationStore.list.collectAsState()
+        val use24Hour = TesseraTheme.settings.use24Hour(LocalContext.current)
+        val time = remember(status.minute, use24Hour) {
+            LocalTime.now().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")).lowercase(Locale.getDefault())
+        }
+        TesseraStatusBar(
+            state = StatusBarState(
+                time = time,
+                batteryPercent = status.batteryPercent,
+                charging = status.charging,
+                cellLevel = status.cellLevel,
+                wifiLevel = status.wifiLevel,
+                // One icon per app, like Windows Phone's notification glyphs.
+                notificationIcons = notifications.distinctBy { it.packageName }.mapNotNull { notificationItems.icon(it) },
+            ),
+            height = with(LocalDensity.current) { heightPx.toDp() },
+            modifier = Modifier.pullsDownNotificationPanel(panelState, enabled = !locked),
+        )
+    }
+
+    @Composable
+    private fun NavBarContent(heightPx: Int) {
+        val vibrate = TesseraTheme.settings.navBarVibration
+        TesseraNavBar(
+            onTouchDown = { if (vibrate) tap() },
+            // Back closes the action center first, as on Windows Phone.
+            onBack = { if (panelState.isVisible) panelState.close() else performGlobalAction(GLOBAL_ACTION_BACK) },
+            onStart = { panelState.close(); performGlobalAction(GLOBAL_ACTION_HOME) },
+            onRecents = { panelState.close(); performGlobalAction(GLOBAL_ACTION_RECENTS) },
+            height = with(LocalDensity.current) { heightPx.toDp() },
+        )
+    }
+
+    @Composable
+    private fun PanelContent() {
+        val list by NotificationStore.list.collectAsState()
+        val access by NotificationStore.connected.collectAsState()
+        val use24Hour = TesseraTheme.settings.use24Hour(LocalContext.current)
+        // The switches and the time are read each time it opens; the switches again after each tap.
+        var toggles by remember { mutableStateOf(quickActions.read()) }
+        var openedAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) {
+            toggles = quickActions.read()
+            openedAt = System.currentTimeMillis()
+        }
+        val rows = remember(list, openedAt, use24Hour) { notificationItems.rows(list, openedAt, use24Hour) }
+
+        NotificationPanel(
+            state = panelState,
+            toggles = toggles,
+            notifications = rows,
+            onToggleClick = { toggle ->
+                if (quickActions.click(toggle.id)) panelState.close()
+                scope.launch {
+                    delay(TOGGLE_SETTLE_MS)
+                    toggles = quickActions.read()
+                }
+            },
+            onNotificationClick = { item ->
+                list.firstOrNull { it.key == item.key }?.let { NotificationStore.open(this, it) }
+                panelState.close()
+            },
+            onClearAll = {
+                if (access) {
+                    NotificationStore.clearAll()
+                } else {
+                    Toast.makeText(this, "Allow Tessera to read notifications", Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    panelState.close()
+                }
+            },
+            onAllSettings = {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                panelState.close()
+            },
+        )
+    }
+
+    // A short click, as Lumias gave for their keys.
+    private fun tap() {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Vibrator::class.java)
+        }
+        vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+    }
+
+    private fun screenSize(): Rect =
+        if (Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.bounds
+        } else {
+            val metrics = resources.displayMetrics
+            Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+        }
+
+    private fun statusBarHeight(): Int = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+        } else {
+            dimen("status_bar_height")
+        }
+    }.getOrDefault(0).coerceAtLeast(dp(MIN_STATUS_BAR_DP))
+
+    // Gesture navigation leaves only a thin strip, so there the bar is at least 40dp and covers the
+    // bottom of apps a little; with three-button navigation it fits exactly.
+    private fun navBarHeight(): Int = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+        } else {
+            dimen("navigation_bar_height")
+        }
+    }.getOrDefault(0).coerceAtLeast(dp(MIN_NAV_BAR_DP))
+
+    private fun dimen(name: String): Int {
+        val id = resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    /** One overlay window with Compose content, drawn over everything else. */
+    private inner class Overlay(heightPx: Int, gravity: Int, y: Int = 0, content: @Composable (Int) -> Unit) {
+        private val owner = OverlayOwner()
+        private val view: View = ComposeView(this@NavBarService).apply {
+            setViewTreeLifecycleOwner(owner)
+            setViewTreeSavedStateRegistryOwner(owner)
+            setContent { TesseraTheme { content(heightPx) } }
+        }
+
+        init {
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                heightPx,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                this.gravity = gravity
+                this.y = y
+            }
+            windowManager.addView(view, params)
+            owner.resume()
+        }
+
+        fun remove() {
+            runCatching { windowManager.removeView(view) }
+            owner.destroy()
+        }
+    }
+
+    companion object {
+        private const val MIN_STATUS_BAR_DP = 24
+        private const val MIN_NAV_BAR_DP = 40
+        // Switches like Bluetooth take a moment to report their new state.
+        private const val TOGGLE_SETTLE_MS = 400L
+        private const val UNLOCK_GRACE_MS = 1500L
+        private const val SHADE_CLOSE_TRIES = 30
+        private const val SHADE_CLOSE_INTERVAL_MS = 100L
+        private const val SHADE_BACK_INTERVAL_MS = 500L
+        private val _running = MutableStateFlow(false)
+
+        /** True while Tessera's system bars are on. */
+        val running: StateFlow<Boolean> = _running.asStateFlow()
+    }
+}
+
+// Compose needs a lifecycle and saved state to live in a window that isn't an activity's.
+private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val savedState = SavedStateRegistryController.create(this)
+
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+
+    init {
+        savedState.performRestore(null)
+        registry.currentState = Lifecycle.State.CREATED
+    }
+
+    fun resume() {
+        registry.currentState = Lifecycle.State.RESUMED
+    }
+
+    fun destroy() {
+        registry.currentState = Lifecycle.State.DESTROYED
+    }
+}
