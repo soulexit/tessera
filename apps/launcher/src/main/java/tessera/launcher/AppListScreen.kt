@@ -39,7 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import tessera.controls.TesseraContextMenu
 import tessera.controls.TesseraIconHeader
+import tessera.controls.TesseraMenuItem
 import tessera.controls.TesseraLetterHeader
 import tessera.controls.TesseraLetterPicker
 import tessera.core.TesseraFontFamily
@@ -224,40 +226,35 @@ private fun AppRow(
             )
         }
 
-        if (menuExpanded) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(TesseraTheme.colors.chrome),
-            ) {
-                ContextMenuItem("pin to start") {
+        // Unrolls downwards under the app, as Windows Phone's long-press menu did.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val removable = remember(app.packageName) {
+            runCatching {
+                val flags = context.packageManager.getApplicationInfo(app.packageName, 0).flags
+                flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 ||
+                    flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+            }.getOrDefault(false)
+        }
+        TesseraContextMenu(
+            visible = menuExpanded,
+            items = listOfNotNull(
+                TesseraMenuItem("pin to start") {
                     menuExpanded = false
                     onLongClick(app)
-                }
-                ContextMenuItem("uninstall") {
+                },
+                // Android asks the user to confirm; its own apps can't be removed, so they don't offer it.
+                if (removable && app.packageName != context.packageName) TesseraMenuItem("uninstall") {
                     menuExpanded = false
-                }
-            }
-        }
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_DELETE, android.net.Uri.parse("package:${app.packageName}"))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                } else null,
+            ),
+        )
     }
-}
-
-@Composable
-private fun ContextMenuItem(
-    label: String,
-    onClick: () -> Unit,
-) {
-    Text(
-        text = label,
-        fontFamily = TesseraFontFamily,
-        fontWeight = FontWeight.Light,
-        fontSize = 18.sp,
-        color = TesseraTheme.colors.textPrimary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    )
 }
 
 @Composable

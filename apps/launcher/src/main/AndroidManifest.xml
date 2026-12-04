@@ -34,6 +34,8 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- Saves the answer to the WhatsApp photos question in Tessera's shared settings. -->
     <uses-permission android:name="tessera.permission.CHANGE_SETTINGS" />
+    <!-- "uninstall" in the app list opens Android's confirmation. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- The Weather tile and the weather lock screen (Tessera Weather declares it). -->
     <uses-permission android:name="tessera.permission.READ_WEATHER" />
     <!-- Missed calls on the Phone tile. -->
