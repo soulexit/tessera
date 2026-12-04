@@ -234,8 +234,9 @@ private fun TileFront(
             // so the big number can't squeeze the subtitle out of the tile.
             val subtitleBottom = if (small) 6.dp else 29.dp
             val subtitleHeight = if (data.frontSubtitle != null) (if (small) 13.dp else 20.dp * k) else 0.dp
-            // The number's line box has empty descender space; let the subtitle overlap it.
-            val descender = if (small) 5.dp else 12.dp * k
+            // The number's line box has empty descender space; let the subtitle overlap it. With no
+            // subtitle, keep that space as a gap above the label instead (a time sits clear of it).
+            val descender = if (data.frontSubtitle == null && !small) 0.dp else if (small) 5.dp else 12.dp * k
             Text(
                 text = data.frontTitle,
                 fontFamily = tessera.core.TesseraFontFamily,

@@ -282,10 +282,18 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         if (tile.packageName == CLOCK_PACKAGE) {
-                            return@map tile.copy(
-                                frontTitle = clockNow.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")),
-                                liveContent = nextAlarm,
-                            )
+                            // A 1×1 tile only has room for the icon; larger ones show the time, and the
+                            // next alarm on the back.
+                            return@map if (tile.size == TileSize.Small) {
+                                tile.copy(iconRes = TesseraIcons.Alarm, iconDrawable = null)
+                            } else {
+                                tile.copy(
+                                    iconRes = TesseraIcons.Alarm,
+                                    iconDrawable = null,
+                                    frontTitle = clockNow.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")),
+                                    liveContent = nextAlarm,
+                                )
+                            }
                         }
                         if (tile.id == "phone") {
                             // Missed calls from the call log; without access, fall back to the phone app's notifications.

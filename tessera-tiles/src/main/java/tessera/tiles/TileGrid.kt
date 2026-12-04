@@ -161,7 +161,11 @@ fun TileGrid(
                         data = placed.tile,
                         cellSize = cellSize,
                         onClick = { handleClick(placed.tile) },
-                        onLongClick = { if (launchingId == null) onTileLongClick(placed.tile) },
+                        // When tiles can be moved, the grid's own hold-and-drag below handles the long
+                        // press: the tile's would take the touch and the drag could never start.
+                        onLongClick = if (onMoveTile != null) null else {
+                            { if (launchingId == null) onTileLongClick(placed.tile) }
+                        },
                         modifier = Modifier
                             .offset(x = x, y = y)
                             .zIndex(if (dragged) 1f else 0f)
