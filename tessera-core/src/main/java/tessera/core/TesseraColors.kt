@@ -64,6 +64,8 @@ data class TesseraColorScheme(
     val fieldText: Color,
     /** Dims the page behind a message box. */
     val scrim: Color,
+    /** The status bar and navigation bar: black in the dark theme, the app bar's grey in the light. */
+    val systemBar: Color = background,
 )
 
 fun tesseraDarkColorScheme(accent: Color = TesseraAccents.Cobalt.color) = TesseraColorScheme(
@@ -96,6 +98,7 @@ fun tesseraLightColorScheme(accent: Color = TesseraAccents.Cobalt.color) = Tesse
     fieldBackgroundFocused = Color.White,
     fieldText = Color.Black,
     scrim = Color.Black.copy(alpha = 0.4f),
+    systemBar = Color(0xFFDDDDDD),
 )
 
 val LocalTesseraColors = staticCompositionLocalOf { tesseraDarkColorScheme() }

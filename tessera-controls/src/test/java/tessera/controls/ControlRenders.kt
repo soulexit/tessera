@@ -276,7 +276,7 @@ class ControlRenders {
 
     @Test
     fun lightBars() {
-        // The light theme: black on white, like the apps under them.
+        // The light theme: black on the app bar's grey.
         tessera.render("light-bars", width = 360.dp, darkTheme = false) {
             Column {
                 TesseraStatusBar(StatusBarState(time = "23:41", batteryPercent = 72, cellLevel = 3, wifiLevel = 4))

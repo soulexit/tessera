@@ -51,7 +51,7 @@ data class StatusBarCutout(val start: Dp, val end: Dp)
 
 /**
  * Windows Phone's status bar: signal, Wi-Fi and notifications on the left; battery and time on the
- * right, in the theme's colours (white on black, or black on white in the light theme). The glyphs are drawn here (square bars, plain arcs), not taken from an icon set.
+ * right, in the theme's colours (white on black, or black on grey in the light theme). The glyphs are drawn here (square bars, plain arcs), not taken from an icon set.
  *
  * [cutouts] are the screen's camera holes: icons start after one at the left or right edge, and the
  * left group stops before one in the middle.
@@ -65,7 +65,7 @@ fun TesseraStatusBar(
     battery: BatteryStyle = BatteryStyle.Icon,
 ) {
     val ink = TesseraTheme.colors.textPrimary
-    val paper = TesseraTheme.colors.background
+    val paper = TesseraTheme.colors.systemBar
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()

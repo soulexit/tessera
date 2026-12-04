@@ -46,7 +46,7 @@ fun TesseraNavBar(
         Column(
             modifier = modifier
                 .fillMaxHeight()
-                .background(TesseraTheme.colors.background)
+                .background(TesseraTheme.colors.systemBar)
                 .width(height),
             // The buttons sit together in the middle, not spread to the ends.
             verticalArrangement = Arrangement.Center,
@@ -59,7 +59,7 @@ fun TesseraNavBar(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .background(TesseraTheme.colors.background)
+                .background(TesseraTheme.colors.systemBar)
                 .height(height),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
