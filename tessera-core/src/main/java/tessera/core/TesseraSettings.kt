@@ -93,7 +93,7 @@ object TesseraSettings {
     const val CHANGE_PERMISSION = "tessera.permission.CHANGE_SETTINGS"
 
     /** The settings other Tessera apps may change (the rest only Tessera Settings changes). */
-    val WRITABLE_KEYS = setOf(KEY_WHATSAPP_PHOTOS, KEY_CLOCK_FORMAT)
+    val WRITABLE_KEYS = setOf(KEY_WHATSAPP_PHOTOS, KEY_CLOCK_FORMAT, KEY_LOCK_BACKGROUND)
 
     val Defaults = TesseraSharedSettings(TesseraAccents.Cobalt.color, ClockFormat.FollowPhone, ThemeMode.Dark)
 

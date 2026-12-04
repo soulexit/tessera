@@ -24,6 +24,9 @@ enum class LockBackground {
 
     /** Bing's image of the day, fetched once a day. */
     Bing,
+
+    /** Tessera Weather's moving picture of the weather now, with the temperature (needs the Weather app). */
+    Weather,
 }
 
 /**

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Forecasts from Open-Meteo, for where the phone is (roughly) or for places picked by name. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional, asked only from settings: finds the phone during the hourly refresh too. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- The forecast comes back after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Sets weather as the lock screen background when the user says yes (Tessera Settings declares it). -->
+    <uses-permission android:name="tessera.permission.CHANGE_SETTINGS" />
+
+    <!-- Lets Tessera's own apps (the launcher's tile and lock screen) read the forecast. -->
+    <permission
+        android:name="tessera.permission.READ_WEATHER"
+        android:label="Read Tessera Weather's forecast"
+        android:protectionLevel="signature" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:label="Weather"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Tessera">
+
+        <activity
+            android:name=".WeatherActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name=".WeatherProvider"
+            android:authorities="tessera.weather.forecast"
+            android:exported="true"
+            android:readPermission="tessera.permission.READ_WEATHER" />
+
+        <receiver
+            android:name=".RefreshReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

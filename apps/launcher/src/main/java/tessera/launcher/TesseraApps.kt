@@ -11,4 +11,5 @@ val TESSERA_GLYPHS = mapOf(
     "tessera.people" to TesseraIcons.People,
     "tessera.phone" to TesseraIcons.Phone,
     "tessera.settings" to TesseraIcons.Settings,
+    "tessera.weather" to TesseraIcons.WeatherPartlyDay,
 )

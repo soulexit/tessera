@@ -388,6 +388,13 @@ private fun LockScreenPage() {
         Option("Bing", settings.lockBackground == LockBackground.Bing, "Bing's image of the day; downloads once a day") {
             store.setLockBackground(LockBackground.Bing)
         }
+        // Only with Tessera Weather installed: it fetches the forecast the lock screen shows.
+        val weatherInstalled = remember { runCatching { context.packageManager.getPackageInfo("tessera.weather", 0) }.isSuccess }
+        if (weatherInstalled || settings.lockBackground == LockBackground.Weather) {
+            Option("weather", settings.lockBackground == LockBackground.Weather, "the weather now, moving, from Tessera Weather") {
+                store.setLockBackground(LockBackground.Weather)
+            }
+        }
         ActionLink("choose photo") { chooseLock(Unit) }
         SwitchRow("darken photo", settings.darkenLockPhoto) { store.setDarkenLockPhoto(it) }
 

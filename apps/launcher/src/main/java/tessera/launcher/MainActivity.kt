@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         TesseraNotificationService.rebindIfNeeded(this)
+        LauncherWeather.refreshIfOld(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -180,6 +181,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // Real notifications for the lock screen counts (Tessera needs notification access).
                 val activeNotifications by NotificationStore.list.collectAsState()
+                val weather by LauncherWeather.forecast.collectAsState()
                 val lockCounts = remember(activeNotifications) { NotificationStore.lockScreenCounts(context, activeNotifications) }
                 val openedApp: (String) -> Unit = { pkg ->
                     recentStore.opened(pkg)
@@ -338,7 +340,7 @@ class MainActivity : ComponentActivity() {
                     demoTiles.filterNot { layoutStore.isRemoved(it.id) }.mapNotNull { it.packageName }.toSet()
                 }
 
-                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm, livePhotos, livePeople) {
+                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm, livePhotos, livePeople, weather) {
                     val pinnedPackages = pinnedStore.getPinnedPackages()
                     val pinnedTiles = pinnedPackages.mapNotNull { pkg ->
                         if (pkg in demoPackages) return@mapNotNull null
@@ -381,6 +383,9 @@ class MainActivity : ComponentActivity() {
                                     today.month.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
                                 },
                             )
+                        }
+                        if (tile.packageName == tessera.weather.SharedWeather.PACKAGE) {
+                            weather?.let { return@map LauncherWeather.tile(tile, it, use24Hour) }
                         }
                         if (tile.packageName == CLOCK_PACKAGE) {
                             // A 1×1 tile only has room for the icon; larger ones show the time, and the

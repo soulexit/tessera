@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +51,8 @@ import java.util.Locale
 
 /**
  * The lock screen. [missedCalls], [messages] and [emails] are shown under the date when above zero,
- * as on Windows Phone. [background] is a photo behind it (cropped to fill), or plain black.
+ * as on Windows Phone. [background] is a photo behind it (cropped to fill), or plain black;
+ * [backgroundContent] can draw over it (the weather), and [detail] adds a line under the date.
  */
 @Composable
 fun LockScreen(
@@ -61,6 +63,10 @@ fun LockScreen(
     emails: Int = 0,
     background: ImageBitmap? = null,
     darkenBackground: Boolean = false,
+    /** Drawn over the background and under the clock: e.g. the weather, moving. */
+    backgroundContent: (@Composable BoxScope.() -> Unit)? = null,
+    /** A line under the date, e.g. "9° partly cloudy". */
+    detail: String? = null,
 ) {
     // The clock moves on at each new minute; the date is in the phone's language and order.
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -133,6 +139,7 @@ fun LockScreen(
             )
             if (darkenBackground) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = TesseraBackgrounds.DARK_SHADE)))
         }
+        backgroundContent?.invoke(this)
         // Bottom gradient for readability
         Box(
             modifier = Modifier
@@ -176,6 +183,14 @@ fun LockScreen(
                 color = Color.White.copy(alpha = 0.9f),
                 modifier = Modifier.padding(top = 0.dp),
             )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    fontFamily = TesseraFontFamily,
+                    fontSize = 22.sp,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 

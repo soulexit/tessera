@@ -61,6 +61,20 @@ object TesseraIcons {
     @DrawableRes val Bluetooth = R.drawable.ic_tessera_bluetooth
     @DrawableRes val Chat = R.drawable.ic_tessera_chat
 
+    // Weather conditions (filled), and a place's pin (outlined).
+    @DrawableRes val WeatherSunny = R.drawable.ic_tessera_weather_sunny
+    @DrawableRes val WeatherMoon = R.drawable.ic_tessera_weather_moon
+    @DrawableRes val WeatherPartlyDay = R.drawable.ic_tessera_weather_partly_day
+    @DrawableRes val WeatherPartlyNight = R.drawable.ic_tessera_weather_partly_night
+    @DrawableRes val WeatherCloudy = R.drawable.ic_tessera_weather_cloudy
+    @DrawableRes val WeatherRain = R.drawable.ic_tessera_weather_rain
+    @DrawableRes val WeatherDrizzle = R.drawable.ic_tessera_weather_drizzle
+    @DrawableRes val WeatherThunder = R.drawable.ic_tessera_weather_thunder
+    @DrawableRes val WeatherSnow = R.drawable.ic_tessera_weather_snow
+    @DrawableRes val WeatherSleet = R.drawable.ic_tessera_weather_sleet
+    @DrawableRes val WeatherFog = R.drawable.ic_tessera_weather_fog
+    @DrawableRes val Location = R.drawable.ic_tessera_location
+
     /** The navigation bar's start button: four square panes (Tessera's own drawing, not a logo). */
     @DrawableRes val StartButton = R.drawable.ic_tessera_start_button
 
@@ -83,6 +97,18 @@ object TesseraIcons {
         "Search" to Search,
         "Files" to Files,
         "Weather" to Weather,
+        "WeatherSunny" to WeatherSunny,
+        "WeatherMoon" to WeatherMoon,
+        "WeatherPartlyDay" to WeatherPartlyDay,
+        "WeatherPartlyNight" to WeatherPartlyNight,
+        "WeatherCloudy" to WeatherCloudy,
+        "WeatherRain" to WeatherRain,
+        "WeatherDrizzle" to WeatherDrizzle,
+        "WeatherThunder" to WeatherThunder,
+        "WeatherSnow" to WeatherSnow,
+        "WeatherSleet" to WeatherSleet,
+        "WeatherFog" to WeatherFog,
+        "Location" to Location,
         "Browser" to Browser,
         "Video" to Video,
         "Download" to Download,

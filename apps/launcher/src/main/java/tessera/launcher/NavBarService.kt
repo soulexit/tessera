@@ -24,6 +24,8 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -405,9 +407,15 @@ class NavBarService : AccessibilityService() {
                     LockBackground.Photo ->
                         TesseraBackgrounds.load(this@NavBarService, TesseraBackgrounds.LOCK, screen.width(), screen.height())
                     LockBackground.Bing -> BingImage.today(this@NavBarService)?.let { BitmapFactory.decodeFile(it.path) }
+                    LockBackground.Weather -> null
                 }?.asImageBitmap()
             }
         }
+        // The weather background: the moving sky up top, the temperature under the date.
+        val weatherOn = settings.lockBackground == LockBackground.Weather
+        val weather by LauncherWeather.forecast.collectAsState()
+        LaunchedEffect(weatherOn) { if (weatherOn) LauncherWeather.refreshIfOld(this@NavBarService) }
+        val sky = weather?.takeIf { weatherOn }
         // With a PIN the keypad waits underneath, so swiping the lock screen up reveals it (as on
         // Windows Phone) and never the phone behind. Without one, the swipe reveals the phone.
         val pinSet = remember { LockPin.isSet(this) }
@@ -422,6 +430,18 @@ class NavBarService : AccessibilityService() {
                     missedCalls = counts.calls,
                     messages = counts.messages,
                     emails = counts.emails,
+                    backgroundContent = sky?.let { f ->
+                        {
+                            TesseraTheme(darkTheme = true) {
+                                tessera.weather.WeatherScene(
+                                    f.current.kind,
+                                    f.current.isDay,
+                                    Modifier.fillMaxWidth().fillMaxHeight(0.5f).padding(top = 64.dp, start = 32.dp, end = 32.dp),
+                                )
+                            }
+                        }
+                    },
+                    detail = sky?.let { LauncherWeather.summary(it) },
                 )
             }
         }
