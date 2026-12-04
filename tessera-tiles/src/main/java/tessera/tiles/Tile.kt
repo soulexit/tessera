@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.ImageBitmap
@@ -123,6 +124,10 @@ fun Tile(
     var tileInRoot by remember { mutableStateOf(Offset.Zero) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
 
+    // Which face a flip shows changes only at its halfway point; reading the angle itself here would
+    // rebuild the tile on every frame of the flip.
+    val showingBack by remember { derivedStateOf { flipRotation.value >= 90f } }
+
     // Windows Phone tilt: the pressed point sinks into the screen and the tile shrinks a little.
     val tiltX = remember { Animatable(0f) }
     val tiltY = remember { Animatable(0f) }
@@ -177,7 +182,7 @@ fun Tile(
             ) {
                 TileBack(data, colors)
             }
-        } else if (flipRotation.value < 90f) {
+        } else if (!showingBack) {
             TileFront(data, colors, typography, cellSize)
         } else {
             Box(
@@ -277,7 +282,8 @@ private fun TileFront(
                 )
             }
         } else if (data.iconDrawable != null) {
-            val bitmap = data.iconDrawable.toBitmap(128, 128).asImageBitmap()
+            // Converted once, not on every redraw (dragging and flips redraw many times a second).
+            val bitmap = remember(data.iconDrawable) { data.iconDrawable.toBitmap(128, 128).asImageBitmap() }
             androidx.compose.foundation.Image(
                 bitmap = bitmap,
                 contentDescription = data.label,

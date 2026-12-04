@@ -256,7 +256,8 @@ private fun DrawableImage(
     contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap = drawable.toBitmap(96, 96).asImageBitmap()
+    // Converted once per icon, not on every redraw while scrolling.
+    val bitmap = remember(drawable) { drawable.toBitmap(96, 96).asImageBitmap() }
     androidx.compose.foundation.Image(
         bitmap = bitmap,
         contentDescription = contentDescription,

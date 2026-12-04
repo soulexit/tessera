@@ -26,6 +26,14 @@ android {
         freeCompilerArgs += "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi"
     }
 
+    buildTypes {
+        release {
+            // Signed with the debug key for now, so a release build installs over a debug one
+            // for testing speed; real release signing comes with publishing.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
     }

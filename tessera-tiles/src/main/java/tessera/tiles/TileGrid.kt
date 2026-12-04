@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
@@ -170,8 +172,6 @@ fun TileGrid(
                     val slideX by animateDpAsState(left, tween(MOVE_MS), label = "tileX")
                     val slideY by animateDpAsState(EDIT_TOP_ROOM + cellSize * placed.row, tween(MOVE_MS), label = "tileY")
                     val dragged = placed.tile.id == dragging
-                    val x = if (dragged) with(localDensity) { dragTopLeft.x.toDp() } else slideX
-                    val y = if (dragged) with(localDensity) { dragTopLeft.y.toDp() } else slideY
                     Tile(
                         data = placed.tile,
                         cellSize = cellSize,
@@ -182,7 +182,15 @@ fun TileGrid(
                             { if (launchingId == null) onTileLongClick(placed.tile) }
                         },
                         modifier = Modifier
-                            .offset(x = x, y = y)
+                            // Positions are read while laying out, not while composing, so a drag or a
+                            // slide moves tiles without rebuilding them every frame.
+                            .offset {
+                                if (dragged) {
+                                    IntOffset(dragTopLeft.x.roundToInt(), dragTopLeft.y.roundToInt())
+                                } else {
+                                    IntOffset(slideX.roundToPx(), slideY.roundToPx())
+                                }
+                            }
                             .zIndex(if (dragged) 1f else 0f)
                             .then(
                                 if (onMoveTile == null) Modifier else Modifier.pointerInput(placed.tile.id) {
