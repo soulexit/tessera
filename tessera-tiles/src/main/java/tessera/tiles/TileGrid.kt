@@ -32,6 +32,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,6 +66,8 @@ fun TileGrid(
     onRemoveTile: (TileData) -> Unit = {},
     onResizeTile: (TileData) -> Unit = {},
     onChangeAnimation: (TileData) -> Unit = {},
+    /** Moves a tile to [toIndex] in [tiles]; set it to let tiles be dragged around (hold, then drag). */
+    onMoveTile: ((tile: TileData, toIndex: Int) -> Unit)? = null,
     endContent: @Composable (() -> Unit)? = null,
 ) {
     // The side margins and top room are part of the grid's own area (not padding) so the
@@ -70,6 +80,15 @@ fun TileGrid(
         val placement = remember(tiles, gridColumns) {
             layoutTiles(tiles, gridColumns)
         }
+
+        // A dragged tile follows the finger (its top-left, in px within the grid); the others reflow
+        // as it passes over their places, and slide there.
+        val localDensity = LocalDensity.current
+        var dragging by remember { mutableStateOf<String?>(null) }
+        var dragTopLeft by remember { mutableStateOf(Offset.Zero) }
+        val currentPlacement by rememberUpdatedState(placement)
+        val currentTiles by rememberUpdatedState(tiles)
+        val currentOnMove by rememberUpdatedState(onMoveTile)
 
         val totalRows = if (placement.isEmpty()) 0
             else placement.maxOf { it.row + it.tile.size.rows }
@@ -121,7 +140,7 @@ fun TileGrid(
                     .fillMaxWidth()
                     .height(height = totalHeight + EDIT_TOP_ROOM),
             ) {
-                placement.forEach { placed ->
+                placement.forEach { placed -> key(placed.tile.id) {
                     val selected = placed.tile.id == editingTileId
                     // Windows Phone edit mode: the chosen tile stays put, the rest step back.
                     val scale by animateFloatAsState(
@@ -133,13 +152,48 @@ fun TileGrid(
                     val left = SIDE_MARGIN + cellSize * placed.col
                     val width = cellSize * placed.tile.size.columns - TILE_GAP
                     val delay = if (placed.tile.id == launchingId) tappedDelay else staggerDelay(placed)
+                    val slideX by animateDpAsState(left, tween(MOVE_MS), label = "tileX")
+                    val slideY by animateDpAsState(EDIT_TOP_ROOM + cellSize * placed.row, tween(MOVE_MS), label = "tileY")
+                    val dragged = placed.tile.id == dragging
+                    val x = if (dragged) with(localDensity) { dragTopLeft.x.toDp() } else slideX
+                    val y = if (dragged) with(localDensity) { dragTopLeft.y.toDp() } else slideY
                     Tile(
                         data = placed.tile,
                         cellSize = cellSize,
                         onClick = { handleClick(placed.tile) },
                         onLongClick = { if (launchingId == null) onTileLongClick(placed.tile) },
                         modifier = Modifier
-                            .offset(x = left, y = EDIT_TOP_ROOM + cellSize * placed.row)
+                            .offset(x = x, y = y)
+                            .zIndex(if (dragged) 1f else 0f)
+                            .then(
+                                if (onMoveTile == null) Modifier else Modifier.pointerInput(placed.tile.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            val tile = currentTiles.firstOrNull { it.id == placed.tile.id } ?: return@detectDragGesturesAfterLongPress
+                                            if (launchingId != null) return@detectDragGesturesAfterLongPress
+                                            onTileLongClick(tile)
+                                            val at = currentPlacement.firstOrNull { it.tile.id == tile.id } ?: return@detectDragGesturesAfterLongPress
+                                            dragTopLeft = with(localDensity) {
+                                                Offset((SIDE_MARGIN + cellSize * at.col).toPx(), (EDIT_TOP_ROOM + cellSize * at.row).toPx())
+                                            }
+                                            dragging = tile.id
+                                        },
+                                        onDrag = { change, amount ->
+                                            val id = dragging ?: return@detectDragGesturesAfterLongPress
+                                            change.consume()
+                                            dragTopLeft += amount
+                                            val moving = currentPlacement.firstOrNull { it.tile.id == id } ?: return@detectDragGesturesAfterLongPress
+                                            val target = with(localDensity) {
+                                                targetIndex(currentPlacement, moving, dragTopLeft, cellSize.toPx(), SIDE_MARGIN.toPx(), EDIT_TOP_ROOM.toPx())
+                                            }
+                                            val from = currentTiles.indexOfFirst { it.id == id }
+                                            if (target != null && target != from) currentOnMove?.invoke(moving.tile, target)
+                                        },
+                                        onDragEnd = { dragging = null },
+                                        onDragCancel = { dragging = null },
+                                    )
+                                },
+                            )
                             // Separate layers: the turnstile pivots on the screen's left edge,
                             // while edit mode shrinks each tile around its own centre.
                             .graphicsLayer {
@@ -153,9 +207,9 @@ fun TileGrid(
                                 alpha = fade
                             },
                     )
-                }
+                } }
 
-                placement.firstOrNull { it.tile.id == editingTileId }?.let { placed ->
+                placement.firstOrNull { it.tile.id == editingTileId && dragging == null }?.let { placed ->
                     val tile = placed.tile
                     val x = SIDE_MARGIN + cellSize * placed.col
                     val y = EDIT_TOP_ROOM + cellSize * placed.row
@@ -207,6 +261,32 @@ private fun EditButton(
             modifier = Modifier.size(18.dp),
         )
     }
+}
+
+private const val MOVE_MS = 200
+
+// Where a tile dragged to [topLeft] (px) belongs: the index of the tile under its centre, or the end
+// when it's past the last row; null over a gap, so the grid doesn't jump around.
+private fun targetIndex(
+    placement: List<PlacedTile>,
+    moving: PlacedTile,
+    topLeft: Offset,
+    cellPx: Float,
+    marginPx: Float,
+    topRoomPx: Float,
+): Int? {
+    val centreX = topLeft.x - marginPx + moving.tile.size.columns * cellPx / 2
+    val centreY = topLeft.y - topRoomPx + moving.tile.size.rows * cellPx / 2
+    val col = (centreX / cellPx).toInt()
+    val row = (centreY / cellPx).toInt()
+    if (centreY < 0) return 0
+    placement.forEachIndexed { index, p ->
+        if (p.tile.id != moving.tile.id && col in p.col until p.col + p.tile.size.columns &&
+            row in p.row until p.row + p.tile.size.rows
+        ) return index
+    }
+    val lastRow = placement.maxOfOrNull { it.row + it.tile.size.rows } ?: 0
+    return if (row >= lastRow) placement.size - 1 else null
 }
 
 private const val TURN_DURATION = 260

@@ -91,6 +91,19 @@ class TileRenders {
     }
 
     @Test
+    fun frontText() {
+        tessera.render("tile-front-text") {
+            TileGrid(tiles = listOf(
+                TileData("clock", "Clock & Alarms", TileSize.Medium, frontTitle = "09:08", animation = TileAnimation.None),
+                TileData("clock-small", "Clock", TileSize.Small, frontTitle = "21:45", animation = TileAnimation.None),
+                TileData("cal-wide", "Calendar", TileSize.Wide, accentOverride = TesseraAccents.Violet.color,
+                    frontTitle = "4", frontSubtitle = "friday, december 2026", animation = TileAnimation.None),
+                TileData("clock-wide", "Clock & Alarms", TileSize.Wide, frontTitle = "12:30", animation = TileAnimation.None),
+            ))
+        }
+    }
+
+    @Test
     fun editMode() {
         tessera.render("tile-edit-mode") { TileGrid(tiles = sampleTiles, editingTileId = "calendar") }
     }

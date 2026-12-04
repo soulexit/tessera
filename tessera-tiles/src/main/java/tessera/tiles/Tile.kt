@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.positionInRoot
@@ -221,7 +222,13 @@ private fun TileFront(
             // Sizes were tuned on a 64.6dp grid cell (a 6-column grid on a 412dp-wide phone);
             // scale with the real cell so narrower screens don't clip the number.
             val k = (cellSize / REFERENCE_CELL) * if (data.size == TileSize.Large) 1.7f else 1f
-            val titleSize = if (small) 34.sp else 76.sp * k
+            val fullTitleSize = if (small) 34.sp else 76.sp * k
+            // Longer titles (a time like 09:08) shrink to fit the tile's width; Selawik's light
+            // digits are about 0.56 em wide.
+            val fitted = with(LocalDensity.current) {
+                ((cellSize * data.size.columns - 6.dp - 16.dp) / (data.frontTitle.length * 0.56f)).toSp()
+            }
+            val titleSize = if (fitted.value < fullTitleSize.value) fitted else fullTitleSize
             val subtitleSize = if (small) 12.sp else 18.sp * k
             // Both sit just above the label (small tiles have none), positioned independently
             // so the big number can't squeeze the subtitle out of the tile.

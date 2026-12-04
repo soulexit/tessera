@@ -37,6 +37,21 @@ class TileLayoutStore(context: Context) {
         prefs.edit().remove("size_$tileId").remove("anim_$tileId").apply()
     }
 
+    /** Tile ids in the order the user arranged them; tiles not in it keep their place after these. */
+    fun order(): List<String> = prefs.getString("order", null)?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
+
+    fun setOrder(ids: List<String>) {
+        prefs.edit().putString("order", ids.joinToString(",")).apply()
+    }
+
+    /** [tiles] in the user's order. */
+    fun arrange(tiles: List<TileData>): List<TileData> {
+        val order = order()
+        if (order.isEmpty()) return tiles
+        val known = order.mapNotNull { id -> tiles.firstOrNull { it.id == id } }
+        return known + tiles.filterNot { it.id in order }
+    }
+
     private fun removed(): Set<String> = prefs.getStringSet("removed", emptySet()).orEmpty()
 }
 

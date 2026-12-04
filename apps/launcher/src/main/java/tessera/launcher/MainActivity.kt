@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
+import java.time.format.DateTimeFormatter
+import java.time.LocalTime
+import android.text.format.DateFormat
+import android.app.AlarmManager
 import androidx.compose.runtime.DisposableEffect
 import android.content.IntentFilter
 import android.content.BroadcastReceiver
@@ -149,6 +153,23 @@ class MainActivity : ComponentActivity() {
                 var missedCalls by remember { mutableStateOf<MissedCalls?>(null) }
                 var today by remember { mutableStateOf(LocalDate.now()) }
                 val use24Hour by rememberUpdatedState(TesseraTheme.settings.use24Hour(context))
+                // The Clock & Alarms tile: the time, on the minute, and the next alarm (any clock app's).
+                var clockNow by remember { mutableStateOf(LocalTime.now()) }
+                var nextAlarm by remember { mutableStateOf(nextAlarmText(context, use24Hour)) }
+                LaunchedEffect(use24Hour) {
+                    while (true) {
+                        clockNow = LocalTime.now()
+                        nextAlarm = nextAlarmText(context, use24Hour)
+                        delay(60_000 - System.currentTimeMillis() % 60_000)
+                    }
+                }
+                DisposableEffect(context) {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context, intent: Intent) { nextAlarm = nextAlarmText(context, use24Hour) }
+                    }
+                    context.registerReceiver(receiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
+                    onDispose { context.unregisterReceiver(receiver) }
+                }
 
                 // The launcher reads the calendar and call log itself for the Calendar and Phone tiles,
                 // so it asks for them on its own.
@@ -229,7 +250,7 @@ class MainActivity : ComponentActivity() {
                     demoTiles.filterNot { layoutStore.isRemoved(it.id) }.mapNotNull { it.packageName }.toSet()
                 }
 
-                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today) {
+                val allTiles = remember(pinnedRevision, layoutRevision, apps, notificationState, nextEventText, missedCalls, today, clockNow, nextAlarm) {
                     val pinnedPackages = pinnedStore.getPinnedPackages()
                     val pinnedTiles = pinnedPackages.mapNotNull { pkg ->
                         if (pkg in demoPackages) return@mapNotNull null
@@ -242,16 +263,28 @@ class MainActivity : ComponentActivity() {
                             packageName = pkg,
                         )
                     }
-                    val baseTiles = (demoTiles.filterNot { layoutStore.isRemoved(it.id) } + pinnedTiles)
+                    val baseTiles = layoutStore.arrange(demoTiles.filterNot { layoutStore.isRemoved(it.id) } + pinnedTiles)
                         .map { layoutStore.apply(it) }
                     baseTiles.map { tile ->
                         if (tile.id == "calendar") {
+                            val locale = Locale.getDefault()
+                            // Wide and large tiles have room for the whole date under the day.
+                            val wide = tile.size == TileSize.Wide || tile.size == TileSize.Large
                             return@map tile.copy(
                                 liveContent = nextEventText,
                                 frontTitle = today.dayOfMonth.toString(),
-                                frontSubtitle = today.month
-                                    .getDisplayName(TextStyle.FULL, Locale.getDefault())
-                                    .lowercase(Locale.getDefault()),
+                                frontSubtitle = if (wide) {
+                                    today.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMy"), locale))
+                                        .lowercase(locale)
+                                } else {
+                                    today.month.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
+                                },
+                            )
+                        }
+                        if (tile.packageName == CLOCK_PACKAGE) {
+                            return@map tile.copy(
+                                frontTitle = clockNow.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm")),
+                                liveContent = nextAlarm,
                             )
                         }
                         if (tile.id == "phone") {
@@ -320,6 +353,13 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onResizeTile = { tile ->
                                                 layoutStore.setSize(tile.id, nextTileSize(tile.size))
+                                                layoutRevision++
+                                            },
+                                            onMoveTile = { tile, toIndex ->
+                                                val ids = allTiles.map { it.id }.toMutableList()
+                                                ids.remove(tile.id)
+                                                ids.add(toIndex.coerceIn(0, ids.size), tile.id)
+                                                layoutStore.setOrder(ids)
                                                 layoutRevision++
                                             },
                                             onChangeAnimation = { tile ->
@@ -413,3 +453,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+
+private const val CLOCK_PACKAGE = "tessera.clock"
+
+/** The Clock & Alarms tile's back: the next alarm Android knows of (from any clock app), or none. */
+private fun nextAlarmText(context: Context, use24Hour: Boolean): String {
+    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return "No alarms set"
+    val at = java.time.Instant.ofEpochMilli(next.triggerTime).atZone(java.time.ZoneId.systemDefault())
+    val locale = Locale.getDefault()
+    val time = at.toLocalTime().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")).lowercase(locale)
+    val day = when (at.toLocalDate()) {
+        LocalDate.now() -> "today"
+        LocalDate.now().plusDays(1) -> "tomorrow"
+        else -> at.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
+    }
+    return "next alarm\n$day $time"
+}
