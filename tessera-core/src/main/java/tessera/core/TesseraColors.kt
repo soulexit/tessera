@@ -66,6 +66,9 @@ data class TesseraColorScheme(
     val scrim: Color,
     /** The status bar and navigation bar: black in the dark theme, the app bar's grey in the light. */
     val systemBar: Color = background,
+    /** The action center's panel (black in the dark theme, the app bar's grey in the light), and its quick actions that are off. */
+    val panel: Color = chrome,
+    val panelTile: Color = control,
 )
 
 fun tesseraDarkColorScheme(accent: Color = TesseraAccents.Cobalt.color) = TesseraColorScheme(
@@ -82,6 +85,8 @@ fun tesseraDarkColorScheme(accent: Color = TesseraAccents.Cobalt.color) = Tesser
     fieldBackgroundFocused = Color.White,
     fieldText = Color.Black,
     scrim = Color.Black.copy(alpha = 0.6f),
+    panel = Color.Black,
+    panelTile = Color(0xFF333333),
 )
 
 fun tesseraLightColorScheme(accent: Color = TesseraAccents.Cobalt.color) = TesseraColorScheme(
@@ -99,6 +104,8 @@ fun tesseraLightColorScheme(accent: Color = TesseraAccents.Cobalt.color) = Tesse
     fieldText = Color.Black,
     scrim = Color.Black.copy(alpha = 0.4f),
     systemBar = Color(0xFFDDDDDD),
+    panel = Color(0xFFDDDDDD),
+    panelTile = Color(0xFFC4C4C4),
 )
 
 val LocalTesseraColors = staticCompositionLocalOf { tesseraDarkColorScheme() }

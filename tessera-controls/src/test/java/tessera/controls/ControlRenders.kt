@@ -346,7 +346,16 @@ class ControlRenders {
 
     @Test
     fun notificationPanel() {
-        tessera.render("notification-panel") {
+        notificationPanelIn("notification-panel", dark = true)
+    }
+
+    @Test
+    fun lightNotificationPanel() {
+        notificationPanelIn("light-notification-panel", dark = false)
+    }
+
+    private fun notificationPanelIn(name: String, dark: Boolean) {
+        tessera.render(name, darkTheme = dark) {
             val state = rememberNotificationPanelState()
             LaunchedEffect(Unit) { state.open() }
             NotificationPanel(

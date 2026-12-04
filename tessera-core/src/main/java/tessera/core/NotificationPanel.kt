@@ -1,7 +1,5 @@
 package tessera.core
 
-// Phone shell: always dark, like Windows Phone's, whatever the app theme. tessera-check: allow-file hard-coded-color
-
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -210,7 +208,7 @@ fun NotificationPanel(
             .fillMaxSize()
             .onSizeChanged { state.travelPx = it.height.toFloat().coerceAtLeast(1f) }
             .graphicsLayer { translationY = -(1f - state.progress) * size.height }
-            .background(Color(0xFF1A1A1A))
+            .background(TesseraTheme.colors.panel)
             .nestedScroll(listOverscroll)
             // Drag anywhere else to push it back up.
             .draggable(
@@ -249,7 +247,7 @@ fun NotificationPanel(
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = TesseraTheme.colors.textSecondary,
                     modifier = Modifier
                         .align(Alignment.End)
                         .clickable { expanded = !expanded }
@@ -281,7 +279,7 @@ fun NotificationPanel(
                         fontFamily = TesseraFontFamily,
                         fontWeight = FontWeight.Light,
                         fontSize = 18.sp,
-                        color = Color.White.copy(alpha = 0.4f),
+                        color = TesseraTheme.colors.textTertiary,
                     )
                 }
             } else {
@@ -335,10 +333,11 @@ fun NotificationPanel(
 
 @Composable
 private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> Unit) {
+    val ink = if (toggle.active) TesseraTheme.colors.textOnAccent else TesseraTheme.colors.textPrimary
     Box(
         modifier = modifier
             .height(70.dp)
-            .background(if (toggle.active) TesseraTheme.colors.accent else Color(0xFF333333))
+            .background(if (toggle.active) TesseraTheme.colors.accent else TesseraTheme.colors.panelTile)
             .clickable { onClick() }
             .padding(8.dp),
     ) {
@@ -346,7 +345,7 @@ private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> U
             Icon(
                 painter = painterResource(toggle.iconRes),
                 contentDescription = null,
-                tint = Color.White,
+                tint = ink,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .size(20.dp),
@@ -357,7 +356,7 @@ private fun ToggleTile(toggle: QuickToggle, modifier: Modifier, onClick: () -> U
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
-            color = Color.White,
+            color = ink,
             maxLines = 2,
             lineHeight = 14.sp,
             overflow = TextOverflow.Ellipsis,
@@ -378,7 +377,7 @@ private fun PanelAction(icon: Int, label: String, onClick: () -> Unit) {
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.6f),
+            tint = TesseraTheme.colors.textSecondary,
             modifier = Modifier.size(18.dp),
         )
         Text(
@@ -386,7 +385,7 @@ private fun PanelAction(icon: Int, label: String, onClick: () -> Unit) {
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 14.sp,
-            color = Color.White.copy(alpha = 0.6f),
+            color = TesseraTheme.colors.textSecondary,
         )
     }
 }
@@ -433,14 +432,14 @@ private fun NotificationRow(
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = TesseraTheme.colors.textSecondary,
                 )
                 Text(
                     text = notification.time,
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Light,
                     fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = TesseraTheme.colors.textTertiary,
                 )
             }
 
@@ -449,7 +448,7 @@ private fun NotificationRow(
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 15.sp,
-                color = Color.White,
+                color = TesseraTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -459,7 +458,7 @@ private fun NotificationRow(
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Light,
                 fontSize = 14.sp,
-                color = Color.White.copy(alpha = 0.7f),
+                color = TesseraTheme.colors.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
