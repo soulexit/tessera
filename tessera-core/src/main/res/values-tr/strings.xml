@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_qa_wifi">Wi-Fi</string>
+    <string name="tessera_qa_bluetooth">Bluetooth</string>
+    <string name="tessera_qa_airplane">uçak modu</string>
+    <string name="tessera_qa_brightness">parlaklık</string>
+    <string name="tessera_qa_location">konum</string>
+    <string name="tessera_qa_rotation">döndürme kilidi</string>
+    <string name="tessera_qa_flashlight">el feneri</string>
+    <string name="tessera_qa_battery_saver">pil tasarrufu</string>
+    <string name="tessera_qa_quiet_hours">sessiz saatler</string>
+    <string name="tessera_qa_mobile_data">mobil veri</string>
+    <string name="tessera_qa_hotspot">mobil erişim noktası</string>
+    <string name="tessera_qa_nfc">NFC</string>
+    <string name="tessera_qa_cast">yansıt</string>
+    <string name="tessera_qa_vpn">VPN</string>
+    <string name="tessera_qa_camera">kamera</string>
+    <string name="tessera_qa_all_settings">tüm ayarlar</string>
+    <string name="tessera_nav_recents">son uygulamalar</string>
+    <string name="tessera_nav_start">başlangıç</string>
+    <string name="tessera_nav_back">geri</string>
+    <string name="tessera_volume_fewer">daha az ses ayarı</string>
+    <string name="tessera_volume_more">daha çok ses ayarı</string>
+    <string name="tessera_volume_off">kapalı</string>
+    <string name="tessera_vibrate_on">titreşim açık</string>
+    <string name="tessera_vibrate_off">titreşim kapalı</string>
+    <string name="tessera_media_previous">önceki</string>
+    <string name="tessera_media_pause">duraklat</string>
+    <string name="tessera_media_play">oynat</string>
+    <string name="tessera_media_next">sonraki</string>
+    <string name="tessera_panel_expand">genişlet</string>
+    <string name="tessera_panel_collapse">daralt</string>
+    <string name="tessera_panel_clear_all">tümünü temizle</string>
+    <string name="tessera_panel_no_notifications">yeni bildirim yok</string>
+    <string name="tessera_pin_delete">sil</string>
+</resources>

@@ -1,5 +1,6 @@
 package tessera.settings
 
+import tessera.core.TesseraLanguage
 import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
@@ -40,8 +41,8 @@ class SetBackgroundActivity : Activity() {
                 }
             }
             runOnUiThread {
-                val what = if (which == TesseraBackgrounds.START) "start" else "lock screen"
-                Toast.makeText(app, if (saved) "Set as your $what background" else "Couldn't read that photo", Toast.LENGTH_SHORT).show()
+                val texts = TesseraLanguage.wrap(app)
+                Toast.makeText(app, texts.getString(if (!saved) R.string.couldnt_read_photo else if (which == TesseraBackgrounds.START) R.string.photo_set_start else R.string.photo_set_lock), Toast.LENGTH_SHORT).show()
                 finish()
             }
         }.start()

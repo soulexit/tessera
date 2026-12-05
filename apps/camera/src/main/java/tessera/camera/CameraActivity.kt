@@ -15,6 +15,7 @@ import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.WindowManager
 import android.widget.Toast
+import tessera.core.findActivity
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -124,7 +125,7 @@ private enum class Showing { Camera, Settings, Roll }
 @Composable
 private fun CameraApp(ui: CameraUi, prefs: CameraPrefs, onShutterKey: (((() -> Unit)?) -> Unit), onRotationListener: ((Int) -> Unit) -> Unit) {
     val context = LocalContext.current
-    val activity = context as Activity
+    val activity = context.findActivity()!!
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     fun allowed(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

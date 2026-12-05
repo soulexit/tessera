@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import tessera.core.TesseraLanguage
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -45,7 +46,7 @@ class QuickActions(private val context: Context) {
     /** The toggles for [ids] (the action center's slots), as the phone has them now. */
     fun read(ids: List<String>): List<QuickToggle> = ids.mapNotNull { id ->
         val info = TesseraQuickActions.info(id) ?: return@mapNotNull null
-        val label = if (id == BRIGHTNESS) Brightness.current(context).label else info.label
+        val label = TesseraLanguage.wrap(context).getString(if (id == BRIGHTNESS) Brightness.current(context).label else info.label)
         QuickToggle(label, isOn(id), info.icon, id = id)
     }
 
@@ -80,14 +81,14 @@ class QuickActions(private val context: Context) {
         QUIET_HOURS -> if (NotificationStore.setQuietHours(!NotificationStore.quietHoursOn())) {
             false
         } else {
-            toast("Allow Tessera to read notifications")
+            toast(context.tr(R.string.allow_notifications))
             open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
         BRIGHTNESS -> if (Brightness.canChange(context)) {
             Brightness.set(context, Brightness.current(context).next)
             false
         } else {
-            toast("Allow Tessera to change brightness")
+            toast(context.tr(R.string.allow_brightness))
             Brightness.requestAccess(context)
             true
         }
@@ -95,18 +96,18 @@ class QuickActions(private val context: Context) {
             Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (rotationOn()) 0 else 1)
             false
         } else {
-            toast("Allow Tessera to change rotation")
+            toast(context.tr(R.string.allow_rotation))
             Brightness.requestAccess(context)
             true
         }
         FLASHLIGHT -> {
             val camera = torchCamera
             if (camera == null) {
-                toast("No flashlight")
+                toast(context.tr(R.string.no_flashlight))
             } else {
                 runCatching { cameraManager?.setTorchMode(camera, !torchOn) }
                     .onSuccess { torchOn = !torchOn }
-                    .onFailure { toast("Flashlight unavailable") }
+                    .onFailure { toast(context.tr(R.string.flashlight_unavailable)) }
             }
             false
         }

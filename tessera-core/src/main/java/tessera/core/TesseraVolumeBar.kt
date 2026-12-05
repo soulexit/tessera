@@ -1,5 +1,6 @@
 package tessera.core
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -102,7 +103,7 @@ fun TesseraVolumeBar(
                 ) {
                     Icon(
                         painter = painterResource(TesseraIcons.Expand),
-                        contentDescription = if (expanded) "fewer volumes" else "more volumes",
+                        contentDescription = stringResource(if (expanded) R.string.tessera_volume_fewer else R.string.tessera_volume_more),
                         tint = colors.textPrimary,
                         modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn },
                     )
@@ -154,7 +155,7 @@ private fun LevelRow(level: TesseraVolumeLevel, vibrateSlot: Boolean, onTouch: (
                     modifier = Modifier.padding(start = 8.dp).weight(1f),
                 )
                 Text(
-                    text = if (muted) "off" else level.level.toString(),
+                    text = if (muted) stringResource(R.string.tessera_volume_off) else level.level.toString(),
                     fontFamily = TesseraFontFamily,
                     fontSize = 16.sp,
                     color = colors.textSecondary,
@@ -176,7 +177,7 @@ private fun LevelRow(level: TesseraVolumeLevel, vibrateSlot: Boolean, onTouch: (
             ) {
                 Icon(
                     painter = painterResource(TesseraIcons.Vibrate),
-                    contentDescription = if (vibrate) "vibrate on" else "vibrate off",
+                    contentDescription = stringResource(if (vibrate) R.string.tessera_vibrate_on else R.string.tessera_vibrate_off),
                     tint = if (vibrate) colors.textOnAccent else colors.textPrimary,
                     modifier = Modifier.size(22.dp),
                 )
@@ -229,9 +230,9 @@ private fun MediaRow(
                 )
             }
         }
-        MediaButton(TesseraIcons.Previous, "previous") { onTouch(); onPrevious() }
-        MediaButton(if (media.playing) TesseraIcons.Pause else TesseraIcons.Play, if (media.playing) "pause" else "play") { onTouch(); onPlayPause() }
-        MediaButton(TesseraIcons.Next, "next") { onTouch(); onNext() }
+        MediaButton(TesseraIcons.Previous, stringResource(R.string.tessera_media_previous)) { onTouch(); onPrevious() }
+        MediaButton(if (media.playing) TesseraIcons.Pause else TesseraIcons.Play, stringResource(if (media.playing) R.string.tessera_media_pause else R.string.tessera_media_play)) { onTouch(); onPlayPause() }
+        MediaButton(TesseraIcons.Next, stringResource(R.string.tessera_media_next)) { onTouch(); onNext() }
     }
 }
 

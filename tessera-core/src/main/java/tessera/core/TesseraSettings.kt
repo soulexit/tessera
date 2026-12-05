@@ -50,6 +50,9 @@ data class TesseraSharedSettings(
     val navBarVibration: Boolean = true,
     val batteryStyle: BatteryStyle = BatteryStyle.Icon,
     val viewSize: ViewSize = ViewSize.Medium,
+    val language: Language = Language.FollowPhone,
+    /** Country code for formats (dates, first day of the week); null for the phone's region. */
+    val region: String? = null,
     /** Whether the volume keys show Tessera's volume bar instead of Android's (needs the system bars). */
     val volumeBar: Boolean = true,
     /** Whether other apps show Tessera's white glyphs (their logo, or what they are) instead of their own icons. */
@@ -109,6 +112,8 @@ object TesseraSettings {
     const val KEY_NAV_BAR_VIBRATION = "nav_bar_vibration"
     const val KEY_BATTERY_STYLE = "battery_style"
     const val KEY_VIEW_SIZE = "view_size"
+    const val KEY_LANGUAGE = "language"
+    const val KEY_REGION = "region"
     const val KEY_LOCK_SCREEN = "lock_screen"
     const val KEY_QUICK_ACTIONS = "quick_actions"
     const val KEY_QUICK_ACTION_ROWS = "quick_action_rows"
@@ -192,6 +197,10 @@ object TesseraSettings {
             viewSize = values[KEY_VIEW_SIZE]
                 ?.let { name -> ViewSize.entries.firstOrNull { it.name == name } }
                 ?: ViewSize.Medium,
+            language = values[KEY_LANGUAGE]
+                ?.let { name -> Language.entries.firstOrNull { it.name == name } }
+                ?: Language.FollowPhone,
+            region = values[KEY_REGION]?.takeIf { it.isNotEmpty() },
             lockScreen = values[KEY_LOCK_SCREEN]?.toBooleanStrictOrNull() ?: Defaults.lockScreen,
             quickActions = values[KEY_QUICK_ACTIONS]?.split(',')?.filter { it.isNotBlank() } ?: Defaults.quickActions,
             quickActionRows = values[KEY_QUICK_ACTION_ROWS]?.toIntOrNull()

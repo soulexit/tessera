@@ -61,7 +61,7 @@ object CalendarTileSource {
                 val finished = if (allDay) begin.toLocalDate().isBefore(today) else c.getLong(3) <= now
                 if (finished) continue
                 upcoming += Upcoming(
-                    title = c.getString(0)?.takeIf { it.isNotBlank() } ?: "(no title)",
+                    title = c.getString(0)?.takeIf { it.isNotBlank() } ?: context.tr(R.string.no_title),
                     location = c.getString(1)?.takeIf { it.isNotBlank() },
                     date = begin.toLocalDate(),
                     time = begin.toLocalTime(),
@@ -73,11 +73,11 @@ object CalendarTileSource {
 
         val dayLabel = when (next.date) {
             today -> ""
-            today.plusDays(1) -> "tomorrow "
+            today.plusDays(1) -> context.tr(R.string.tomorrow) + " "
             else -> next.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase() + " "
         }
         val pattern = if (TesseraSettings.read(context).use24Hour(context)) "HH:mm" else "h:mm a"
-        val time = if (next.allDay) "all day" else next.time.format(DateTimeFormatter.ofPattern(pattern)).lowercase()
+        val time = if (next.allDay) context.tr(R.string.all_day) else next.time.format(DateTimeFormatter.ofPattern(pattern)).lowercase()
         return listOfNotNull(next.title, dayLabel + time, next.location).joinToString("\n")
     }
 }

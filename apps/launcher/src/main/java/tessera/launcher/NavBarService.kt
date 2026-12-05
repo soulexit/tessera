@@ -262,9 +262,9 @@ class NavBarService : AccessibilityService() {
     }
 
     private fun volumeLabel(stream: Int) = when (stream) {
-        android.media.AudioManager.STREAM_VOICE_CALL -> "call"
-        android.media.AudioManager.STREAM_MUSIC -> "media + apps"
-        else -> "ringer + notifications"
+        android.media.AudioManager.STREAM_VOICE_CALL -> tr(R.string.volume_call)
+        android.media.AudioManager.STREAM_MUSIC -> tr(R.string.volume_media)
+        else -> tr(R.string.volume_ringer)
     }
 
     private fun volumeLevel(stream: Int): TesseraVolumeLevel {
@@ -659,7 +659,7 @@ class NavBarService : AccessibilityService() {
         LaunchedEffect(pausedUntil) {
             val until = pausedUntil ?: return@LaunchedEffect
             while (System.currentTimeMillis() < until) {
-                message = "too many tries. try again in ${(until - System.currentTimeMillis() + 999) / 1000}s"
+                message = tr(R.string.too_many_wait, ((until - System.currentTimeMillis() + 999) / 1000).toInt())
                 delay(1000)
             }
             pausedUntil = null
@@ -672,7 +672,7 @@ class NavBarService : AccessibilityService() {
             }
             TesseraTheme(darkTheme = true) {
                 TesseraPinPad(
-                    title = "enter PIN",
+                    title = tr(R.string.enter_pin),
                     message = message,
                     enabled = !checking && pausedUntil == null,
                     minLength = LockPin.MIN_LENGTH,
@@ -691,7 +691,7 @@ class NavBarService : AccessibilityService() {
                             when (result) {
                                 LockPin.Result.Correct -> hideLockScreen()
                                 is LockPin.Result.Wrong -> message =
-                                    if (result.triesBeforePause == 1) "wrong PIN. 1 more try before a pause" else "wrong PIN"
+                                    tr(if (result.triesBeforePause == 1) R.string.wrong_pin_last else R.string.wrong_pin)
                                 is LockPin.Result.Paused -> pausedUntil = result.untilMs
                             }
                         }
@@ -882,7 +882,7 @@ class NavBarService : AccessibilityService() {
                 if (access) {
                     NotificationStore.clearAll()
                 } else {
-                    Toast.makeText(this, "Allow Tessera to read notifications", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr(R.string.allow_notifications), Toast.LENGTH_SHORT).show()
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     panelState.close()
                 }

@@ -29,7 +29,7 @@ class NotificationItems(private val context: Context) {
                 appName = label(n.packageName).uppercase(Locale.ROOT),
                 title = n.title,
                 text = n.text,
-                time = relativeTime(n.postTime, now, use24Hour),
+                time = relativeTime(context, n.postTime, now, use24Hour),
                 icon = icon(n),
                 key = n.key,
                 clearable = !n.ongoing,
@@ -47,12 +47,12 @@ class NotificationItems(private val context: Context) {
 }
 
 /** "now", "5m ago", "3h ago", then the time of day, then the date: as compact as the action center needs. */
-fun relativeTime(postTime: Long, now: Long, use24Hour: Boolean): String {
+fun relativeTime(context: Context, postTime: Long, now: Long, use24Hour: Boolean): String {
     val minutes = ((now - postTime) / 60_000).coerceAtLeast(0)
     return when {
-        minutes < 1 -> "now"
-        minutes < 60 -> "${minutes}m ago"
-        minutes < 6 * 60 -> "${minutes / 60}h ago"
+        minutes < 1 -> context.tr(R.string.time_now)
+        minutes < 60 -> context.tr(R.string.time_minutes, minutes.toInt())
+        minutes < 6 * 60 -> context.tr(R.string.time_hours, (minutes / 60).toInt())
         else -> {
             val time = Instant.ofEpochMilli(postTime).atZone(ZoneId.systemDefault())
             if (time.toLocalDate() == LocalDate.now()) {

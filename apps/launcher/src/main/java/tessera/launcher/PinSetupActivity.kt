@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -81,14 +82,14 @@ private fun PinSetup(action: String?, onDone: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     when (val current = step) {
-        Step.Menu -> TesseraPage(appTitle = "SETTINGS", title = "PIN") {
+        Step.Menu -> TesseraPage(appTitle = stringResource(R.string.settings_title), title = stringResource(R.string.pin)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                MenuItem("change PIN") { step = Step.Current(then = Step.New) }
-                MenuItem("remove PIN") { step = Step.Current(then = Step.Remove) }
+                MenuItem(stringResource(R.string.change_pin)) { step = Step.Current(then = Step.New) }
+                MenuItem(stringResource(R.string.remove_pin)) { step = Step.Current(then = Step.Remove) }
             }
         }
         // The pad is keyed by step, so its entry clears when the step changes.
-        is Step.Current -> PadPage("enter current PIN", message, !busy, key = current) { pin ->
+        is Step.Current -> PadPage(stringResource(R.string.enter_current_pin), message, !busy, key = current) { pin ->
             busy = true
             scope.launch {
                 val result = withContext(Dispatchers.Default) { LockPin.check(context, pin) }
@@ -98,29 +99,29 @@ private fun PinSetup(action: String?, onDone: (String) -> Unit) {
                         message = null
                         if (current.then == Step.Remove) {
                             withContext(Dispatchers.Default) { LockPin.clear(context) }
-                            onDone("PIN removed")
+                            onDone(context.tr(R.string.pin_removed))
                         } else {
                             step = current.then
                         }
                     }
-                    is LockPin.Result.Wrong -> message = "wrong PIN"
-                    is LockPin.Result.Paused -> message = "too many tries. try again later"
+                    is LockPin.Result.Wrong -> message = context.tr(R.string.wrong_pin)
+                    is LockPin.Result.Paused -> message = context.tr(R.string.too_many_tries)
                 }
             }
         }
-        Step.New -> PadPage("enter new PIN", message ?: "at least ${LockPin.MIN_LENGTH} digits", !busy, key = current) { pin ->
+        Step.New -> PadPage(stringResource(R.string.enter_new_pin), message ?: stringResource(R.string.at_least_digits, LockPin.MIN_LENGTH), !busy, key = current) { pin ->
             message = null
             step = Step.Confirm(pin)
         }
-        is Step.Confirm -> PadPage("confirm PIN", message, !busy, key = current) { pin ->
+        is Step.Confirm -> PadPage(stringResource(R.string.confirm_pin), message, !busy, key = current) { pin ->
             if (pin != current.pin) {
-                message = "the PINs didn't match. try again"
+                message = context.tr(R.string.pins_didnt_match)
                 step = Step.New
             } else {
                 busy = true
                 scope.launch {
                     withContext(Dispatchers.Default) { LockPin.set(context, pin) }
-                    onDone("PIN set")
+                    onDone(context.tr(R.string.pin_set))
                 }
             }
         }
@@ -130,7 +131,7 @@ private fun PinSetup(action: String?, onDone: (String) -> Unit) {
 
 @Composable
 private fun PadPage(title: String, message: String?, enabled: Boolean, key: Any, onSubmit: (String) -> Unit) {
-    TesseraPage(appTitle = "SETTINGS", title = "PIN") {
+    TesseraPage(appTitle = stringResource(R.string.settings_title), title = stringResource(R.string.pin)) {
         Spacer(Modifier.weight(1f))
         key(key) {
             TesseraPinPad(

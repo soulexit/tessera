@@ -1,5 +1,6 @@
 package tessera.core
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -259,7 +260,7 @@ fun NotificationPanel(
 
             if (rows.size > 1) {
                 Text(
-                    text = if (expanded) "collapse" else "expand",
+                    text = stringResource(if (expanded) R.string.tessera_panel_collapse else R.string.tessera_panel_expand),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 14.sp,
@@ -278,8 +279,8 @@ fun NotificationPanel(
                     .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                PanelAction(TesseraIcons.Delete, "clear all", onClearAll)
-                PanelAction(TesseraIcons.Settings, "all settings", onAllSettings)
+                PanelAction(TesseraIcons.Delete, stringResource(R.string.tessera_panel_clear_all), onClearAll)
+                PanelAction(TesseraIcons.Settings, stringResource(R.string.tessera_qa_all_settings), onAllSettings)
             }
 
             // Notifications
@@ -291,7 +292,7 @@ fun NotificationPanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "no new notifications",
+                        text = stringResource(R.string.tessera_panel_no_notifications),
                         fontFamily = TesseraFontFamily,
                         fontWeight = FontWeight.Light,
                         fontSize = 18.sp,

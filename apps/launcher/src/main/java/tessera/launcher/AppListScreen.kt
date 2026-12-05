@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -134,7 +135,7 @@ fun AppListScreen(
                     when (val item = items[index]) {
                         is ListItem.RecentHeader -> TesseraIconHeader(
                             icon = TesseraIcons.History,
-                            description = "recent",
+                            description = stringResource(R.string.recent),
                             onClick = { showLetterPicker = true },
                         )
                         is ListItem.Header -> TesseraLetterHeader(
@@ -238,12 +239,12 @@ private fun AppRow(
         TesseraContextMenu(
             visible = menuExpanded,
             items = listOfNotNull(
-                TesseraMenuItem("pin to start") {
+                TesseraMenuItem(stringResource(R.string.pin_to_start)) {
                     menuExpanded = false
                     onLongClick(app)
                 },
                 // Android asks the user to confirm; its own apps can't be removed, so they don't offer it.
-                if (removable && app.packageName != context.packageName) TesseraMenuItem("uninstall") {
+                if (removable && app.packageName != context.packageName) TesseraMenuItem(stringResource(R.string.uninstall)) {
                     menuExpanded = false
                     runCatching {
                         context.startActivity(

@@ -43,7 +43,7 @@ object CallLogTileSource {
                 while (c.moveToNext()) {
                     val who = c.getString(0)?.takeIf { it.isNotBlank() }
                         ?: c.getString(1)?.takeIf { it.isNotBlank() }
-                        ?: "unknown"
+                        ?: context.tr(R.string.unknown)
                     calls += who to c.getLong(2)
                 }
             }
@@ -54,7 +54,7 @@ object CallLogTileSource {
             "$who — " + Instant.ofEpochMilli(date).atZone(ZoneId.systemDefault()).toLocalTime()
                 .format(time).lowercase(Locale.getDefault())
         }
-        val heading = if (calls.size == 1) "1 missed call" else "${calls.size} missed calls"
+        val heading = if (calls.size == 1) context.tr(R.string.missed_one) else context.tr(R.string.missed_many, calls.size)
         return MissedCalls(calls.size, (listOf(heading) + lines).joinToString("\n"))
     }
 }

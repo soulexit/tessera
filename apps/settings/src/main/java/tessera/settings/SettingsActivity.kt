@@ -1,5 +1,7 @@
 package tessera.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -66,6 +68,7 @@ import tessera.controls.TesseraListPickerPage
 import tessera.controls.TesseraMessageBox
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraPage
+import tessera.controls.TesseraPickerField
 import tessera.controls.TesseraToggleSwitch
 import tessera.core.BatteryStyle
 import tessera.core.ClockFormat
@@ -76,18 +79,21 @@ import tessera.core.TesseraFontFamily
 import tessera.core.TesseraTheme
 import tessera.core.ThemeMode
 import tessera.core.ViewSize
+import tessera.core.Language
+import tessera.core.TesseraLanguage
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** The settings pages, listed on the first page as in Windows Phone's settings. */
-internal enum class Category(val title: String, val summary: String) {
-    StartTheme("start+theme", "background, accent color"),
-    Display("display", "view size"),
-    DateTime("date+time", "clock format"),
-    LockScreen("lock screen", "Tessera's lock screen on every wake"),
-    NotificationsActions("notifications+actions", "quick actions, contact photos from whatsapp"),
-    SystemBars("system bars", "status bar, action center, navigation bar, volume bar"),
-    Sounds("sounds", "volume, ringtone, notification sound, alarm tone, vibration"),
+internal enum class Category(@StringRes val title: Int, @StringRes val summary: Int) {
+    StartTheme(R.string.cat_starttheme, R.string.cat_starttheme_summary),
+    Display(R.string.cat_display, R.string.cat_display_summary),
+    DateTime(R.string.cat_datetime, R.string.cat_datetime_summary),
+    LanguageRegion(R.string.cat_languageregion, R.string.cat_languageregion_summary),
+    LockScreen(R.string.cat_lockscreen, R.string.cat_lockscreen_summary),
+    NotificationsActions(R.string.cat_notificationsactions, R.string.cat_notificationsactions_summary),
+    SystemBars(R.string.cat_systembars, R.string.cat_systembars_summary),
+    Sounds(R.string.cat_sounds, R.string.cat_sounds_summary),
 }
 
 class SettingsActivity : ComponentActivity() {
@@ -112,6 +118,7 @@ private fun SettingsApp() {
         Category.StartTheme -> StartThemePage()
         Category.Display -> DisplayPage()
         Category.DateTime -> DateTimePage()
+        Category.LanguageRegion -> LanguageRegionPage()
         Category.LockScreen -> LockScreenPage()
         Category.NotificationsActions -> NotificationsActionsPage()
         Category.SystemBars -> SystemBarsPage()
@@ -120,8 +127,8 @@ private fun SettingsApp() {
 }
 
 @Composable
-private fun CategoryList(onOpen: (Category) -> Unit) {
-    SettingsPage("system") {
+internal fun CategoryList(onOpen: (Category) -> Unit) {
+    SettingsPage(stringResource(R.string.system)) {
         Category.entries.forEach { category ->
             Column(
                 modifier = Modifier
@@ -130,14 +137,14 @@ private fun CategoryList(onOpen: (Category) -> Unit) {
                     .padding(vertical = 8.dp),
             ) {
                 Text(
-                    text = category.title,
+                    text = stringResource(category.title),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Light,
                     fontSize = 28.sp,
                     color = TesseraTheme.colors.textPrimary,
                 )
                 Text(
-                    text = category.summary,
+                    text = stringResource(category.summary),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 14.sp,
@@ -145,13 +152,13 @@ private fun CategoryList(onOpen: (Category) -> Unit) {
                 )
             }
         }
-        Footnote("Every Tessera app uses these settings.")
+        Footnote(stringResource(R.string.every_app))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StartThemePage() {
+internal fun StartThemePage() {
     val store = rememberStore()
     val scope = rememberCoroutineScope()
     // After a start photo is chosen: offer it for the lock screen too.
@@ -160,40 +167,40 @@ private fun StartThemePage() {
     val settings = TesseraTheme.settings
     val selected = TesseraAccents.all.firstOrNull { it.color.toArgb() == settings.accent.toArgb() }
 
-    SettingsPage(Category.StartTheme.title) {
-        SectionLabel("background")
-        Option("dark", settings.themeMode == ThemeMode.Dark, null) { store.setThemeMode(ThemeMode.Dark) }
-        Option("light", settings.themeMode == ThemeMode.Light, null) { store.setThemeMode(ThemeMode.Light) }
-        Option("follow phone", settings.themeMode == ThemeMode.FollowPhone,
-            if (isSystemInDarkTheme()) "dark right now" else "light right now",
+    SettingsPage(stringResource(Category.StartTheme.title)) {
+        SectionLabel(stringResource(R.string.background))
+        Option(stringResource(R.string.theme_dark), settings.themeMode == ThemeMode.Dark, null) { store.setThemeMode(ThemeMode.Dark) }
+        Option(stringResource(R.string.theme_light), settings.themeMode == ThemeMode.Light, null) { store.setThemeMode(ThemeMode.Light) }
+        Option(stringResource(R.string.follow_phone), settings.themeMode == ThemeMode.FollowPhone,
+            if (isSystemInDarkTheme()) stringResource(R.string.dark_now) else stringResource(R.string.light_now),
         ) { store.setThemeMode(ThemeMode.FollowPhone) }
 
         val chooseStart = rememberPhotoChooser<StartBackground>(TesseraBackgrounds.START) {
             store.setStartBackground(it)
             askLockToo = true
         }
-        SectionLabel("start background")
-        Option("theme color", settings.startBackground == StartBackground.Theme, null) {
+        SectionLabel(stringResource(R.string.start_background))
+        Option(stringResource(R.string.theme_color), settings.startBackground == StartBackground.Theme, null) {
             store.setStartBackground(StartBackground.Theme)
         }
-        Option("photo through tiles", settings.startBackground == StartBackground.PhotoThroughTiles, "Windows Phone 8.1: the photo shows in accent tiles") {
+        Option(stringResource(R.string.photo_through_tiles), settings.startBackground == StartBackground.PhotoThroughTiles, stringResource(R.string.photo_through_tiles_hint)) {
             if (settings.startPhotoVersion == 0L) chooseStart(StartBackground.PhotoThroughTiles) else store.setStartBackground(StartBackground.PhotoThroughTiles)
         }
-        Option("full-screen photo", settings.startBackground == StartBackground.FullPhoto, "Windows 10 Mobile: the photo behind see-through tiles") {
+        Option(stringResource(R.string.full_photo), settings.startBackground == StartBackground.FullPhoto, stringResource(R.string.full_photo_hint)) {
             if (settings.startPhotoVersion == 0L) chooseStart(StartBackground.FullPhoto) else store.setStartBackground(StartBackground.FullPhoto)
         }
-        ActionLink("choose photo") {
+        ActionLink(stringResource(R.string.choose_photo)) {
             chooseStart(if (settings.startBackground == StartBackground.Theme) StartBackground.PhotoThroughTiles else settings.startBackground)
         }
-        SwitchRow("darken photo", settings.darkenStartPhoto) { store.setDarkenStartPhoto(it) }
+        SwitchRow(stringResource(R.string.darken_photo), settings.darkenStartPhoto) { store.setDarkenStartPhoto(it) }
 
-        SectionLabel("app icons")
-        SwitchRow("metro glyphs for other apps", settings.appGlyphs) { store.setAppGlyphs(it) }
-        Footnote("Popular apps show their logo and the phone's own apps what they are, in white on the accent color, on start and in the app list. Off: their own icons.")
+        SectionLabel(stringResource(R.string.app_icons))
+        SwitchRow(stringResource(R.string.metro_glyphs), settings.appGlyphs) { store.setAppGlyphs(it) }
+        Footnote(stringResource(R.string.metro_glyphs_note))
 
-        SectionLabel("accent color")
+        SectionLabel(stringResource(R.string.accent_color))
         Text(
-            text = selected?.name?.lowercase() ?: "custom",
+            text = stringResource(accentName(selected?.name)),
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Light,
             fontSize = 24.sp,
@@ -223,10 +230,10 @@ private fun StartThemePage() {
     }
     if (askLockToo) {
         TesseraMessageBox(
-            title = "lock screen too?",
-            message = "Use this photo for the lock screen as well?",
-            confirmLabel = "yes",
-            cancelLabel = "no",
+            title = stringResource(R.string.lock_too_title),
+            message = stringResource(R.string.lock_too_message),
+            confirmLabel = stringResource(R.string.yes),
+            cancelLabel = stringResource(R.string.no),
             onConfirm = {
                 askLockToo = false
                 scope.launch { withContext(Dispatchers.IO) { store.useStartPhotoForLock() } }
@@ -243,22 +250,22 @@ private fun DateTimePage() {
     val settings = TesseraTheme.settings
     val now = remember { LocalTime.now() }
 
-    SettingsPage(Category.DateTime.title) {
-        SectionLabel("clock")
-        Option("follow phone", settings.clockFormat == ClockFormat.FollowPhone,
+    SettingsPage(stringResource(Category.DateTime.title)) {
+        SectionLabel(stringResource(R.string.clock))
+        Option(stringResource(R.string.follow_phone), settings.clockFormat == ClockFormat.FollowPhone,
             now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")).lowercase(),
         ) { store.setClockFormat(ClockFormat.FollowPhone) }
-        Option("12-hour", settings.clockFormat == ClockFormat.TwelveHour,
+        Option(stringResource(R.string.h12), settings.clockFormat == ClockFormat.TwelveHour,
             now.format(DateTimeFormatter.ofPattern("h:mm a")).lowercase(),
         ) { store.setClockFormat(ClockFormat.TwelveHour) }
-        Option("24-hour", settings.clockFormat == ClockFormat.TwentyFourHour,
+        Option(stringResource(R.string.h24), settings.clockFormat == ClockFormat.TwentyFourHour,
             now.format(DateTimeFormatter.ofPattern("HH:mm")),
         ) { store.setClockFormat(ClockFormat.TwentyFourHour) }
     }
 }
 
 @Composable
-private fun SystemBarsPage() {
+internal fun SystemBarsPage() {
     val context = LocalContext.current
     // Android owns the switch for accessibility services, so read it again whenever we come back.
     var enabled by remember { mutableStateOf(isNavBarServiceOn(context)) }
@@ -275,24 +282,70 @@ private fun SystemBarsPage() {
     val navBar = TesseraTheme.settings.navBar
     val vibration = TesseraTheme.settings.navBarVibration
 
-    SettingsPage(Category.SystemBars.title) {
-        SwitchRow("tessera system bars", enabled) { openNavBarServiceSettings(context) }
-        SwitchRow("navigation bar", navBar) { store.setNavBar(it) }
-        if (navBar) SwitchRow("navigation bar vibration", vibration) { store.setNavBarVibration(it) }
-        SwitchRow("volume bar", TesseraTheme.settings.volumeBar) { store.setVolumeBar(it) }
-        SectionLabel("battery in the status bar")
+    SettingsPage(stringResource(Category.SystemBars.title)) {
+        SwitchRow(stringResource(R.string.system_bars_switch), enabled) { openNavBarServiceSettings(context) }
+        SwitchRow(stringResource(R.string.navigation_bar), navBar) { store.setNavBar(it) }
+        if (navBar) SwitchRow(stringResource(R.string.nav_vibration), vibration) { store.setNavBarVibration(it) }
+        SwitchRow(stringResource(R.string.volume_bar), TesseraTheme.settings.volumeBar) { store.setVolumeBar(it) }
+        SectionLabel(stringResource(R.string.battery_in_bar))
         val battery = TesseraTheme.settings.batteryStyle
-        Option("icon", battery == BatteryStyle.Icon, null) { store.setBatteryStyle(BatteryStyle.Icon) }
-        Option("percentage", battery == BatteryStyle.Percent, null) { store.setBatteryStyle(BatteryStyle.Percent) }
-        Option("icon and percentage", battery == BatteryStyle.Both, null) { store.setBatteryStyle(BatteryStyle.Both) }
+        Option(stringResource(R.string.icon), battery == BatteryStyle.Icon, null) { store.setBatteryStyle(BatteryStyle.Icon) }
+        Option(stringResource(R.string.percentage), battery == BatteryStyle.Percent, null) { store.setBatteryStyle(BatteryStyle.Percent) }
+        Option(stringResource(R.string.icon_and_percentage), battery == BatteryStyle.Both, null) { store.setBatteryStyle(BatteryStyle.Both) }
         Footnote(
-            "Tessera draws its own status bar, action center and navigation bar over Android's, in every app. " +
-                "Pull the status bar down for the action center. The bars step aside when an app goes fullscreen. " +
-                "Android asks you to turn this on in its accessibility settings: choose \"Tessera system bars\" there " +
-                "and turn it on. Works best with Android's three-button navigation. " +
-                "With the navigation bar off, Android's own stays, and Tessera draws only the status bar and action center. " +
-                "The volume bar replaces Android's volume panel when you press the volume keys.",
+            stringResource(R.string.bars_note),
         )
+    }
+}
+
+@Composable
+internal fun LanguageRegionPage() {
+    val store = rememberStore()
+    val settings = TesseraTheme.settings
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = picking != null) { picking = null }
+    val here = java.util.Locale.getDefault()
+    fun regionName(code: String) = java.util.Locale("", code).getDisplayCountry(here)
+    val phonesLanguage = stringResource(R.string.phones_language)
+    fun languageName(language: Language) = when (language) {
+        Language.FollowPhone -> phonesLanguage
+        // Each language in its own words, so anyone can find theirs.
+        Language.English -> "English"
+        Language.Turkish -> "Türkçe"
+    }
+
+    when (picking) {
+        "language" -> {
+            TesseraListPickerPage(
+                appTitle = stringResource(R.string.app_title),
+                title = stringResource(R.string.language),
+                options = Language.entries.map { TesseraOption(languageName(it), it) },
+                selected = settings.language,
+                onSelect = { store.setLanguage(it); picking = null },
+            )
+            return
+        }
+        "region" -> {
+            TesseraListPickerPage(
+                appTitle = stringResource(R.string.app_title),
+                title = stringResource(R.string.region_format),
+                options = listOf(TesseraOption<String?>(stringResource(R.string.phones_region), null)) +
+                    TesseraLanguage.regions.map { TesseraOption<String?>(regionName(it), it) }.sortedBy { it.label },
+                selected = settings.region,
+                onSelect = { store.setRegion(it); picking = null },
+            )
+            return
+        }
+    }
+
+    SettingsPage(stringResource(Category.LanguageRegion.title)) {
+        SectionLabel(stringResource(R.string.language))
+        TesseraPickerField(value = languageName(settings.language), onClick = { picking = "language" })
+        SectionLabel(stringResource(R.string.region_format))
+        TesseraPickerField(value = settings.region?.let(::regionName) ?: stringResource(R.string.phones_region), onClick = { picking = "region" })
+        val sample = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", here))
+        Footnote(stringResource(R.string.dates_sample, sample))
+        Footnote(stringResource(R.string.lang_note))
     }
 }
 
@@ -300,13 +353,13 @@ private fun SystemBarsPage() {
 internal fun DisplayPage() {
     val store = rememberStore()
     val size = TesseraTheme.settings.viewSize
-    SettingsPage(Category.Display.title) {
-        SectionLabel("view size")
-        Option("small", size == ViewSize.Small, "more tiles on the start screen") { store.setViewSize(ViewSize.Small) }
-        Option("medium", size == ViewSize.Medium, null) { store.setViewSize(ViewSize.Medium) }
-        Option("large", size == ViewSize.Large, "bigger tiles, easier to read") { store.setViewSize(ViewSize.Large) }
+    SettingsPage(stringResource(Category.Display.title)) {
+        SectionLabel(stringResource(R.string.view_size))
+        Option(stringResource(R.string.small), size == ViewSize.Small, stringResource(R.string.small_hint)) { store.setViewSize(ViewSize.Small) }
+        Option(stringResource(R.string.medium), size == ViewSize.Medium, null) { store.setViewSize(ViewSize.Medium) }
+        Option(stringResource(R.string.large), size == ViewSize.Large, stringResource(R.string.large_hint)) { store.setViewSize(ViewSize.Large) }
         ViewSizePreview(size)
-        Footnote("View size changes how many tiles fit across the start screen; tiles and their text grow or shrink with it.")
+        Footnote(stringResource(R.string.view_size_note))
     }
 }
 
@@ -354,7 +407,7 @@ private fun ViewSizePreview(size: ViewSize) {
 }
 
 @Composable
-private fun NotificationsActionsPage() {
+internal fun NotificationsActionsPage() {
     val store = rememberStore()
     val settings = TesseraTheme.settings
     val slots = settings.quickActionSlots
@@ -363,9 +416,9 @@ private fun NotificationsActionsPage() {
 
     picking?.let { slot ->
         TesseraListPickerPage(
-            appTitle = "SETTINGS",
-            title = "choose quick action",
-            options = TesseraQuickActions.all.map { TesseraOption(it.label, it.id) },
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.choose_quick_action),
+            options = TesseraQuickActions.all.map { TesseraOption(stringResource(it.label), it.id) },
             selected = slots[slot],
             onSelect = { id ->
                 // Picking one that's already in another slot swaps the two, which is also how to reorder.
@@ -380,8 +433,8 @@ private fun NotificationsActionsPage() {
         return
     }
 
-    SettingsPage(Category.NotificationsActions.title) {
-        SectionLabel("quick actions")
+    SettingsPage(stringResource(Category.NotificationsActions.title)) {
+        SectionLabel(stringResource(R.string.quick_actions))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
             slots.chunked(TesseraQuickActions.PER_ROW).forEachIndexed { row, ids ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -393,19 +446,17 @@ private fun NotificationsActionsPage() {
             }
         }
         Footnote(
-            "Tap a slot to choose what goes there; choosing one that's already in another slot swaps them. " +
-                "The first row shows when the action center is collapsed, all rows when it's expanded.",
+            stringResource(R.string.quick_note),
         )
 
-        SectionLabel("rows when expanded")
+        SectionLabel(stringResource(R.string.rows_expanded))
         TesseraQuickActions.rowChoices.forEach { rows ->
-            Option("$rows rows", settings.quickActionRows == rows, null) { store.setQuickActionRows(rows) }
+            Option(stringResource(R.string.rows_n, rows), settings.quickActionRows == rows, null) { store.setQuickActionRows(rows) }
         }
 
-        SwitchRow("contact photos from whatsapp", settings.whatsAppPhotos == true) { store.setWhatsAppPhotos(it) }
+        SwitchRow(stringResource(R.string.whatsapp_photos), settings.whatsAppPhotos == true) { store.setWhatsAppPhotos(it) }
         Footnote(
-            "Contacts without a photo get the profile picture WhatsApp shows in their message notifications. " +
-                "Photos you chose are never replaced, and the pictures stay on this phone (not in your Google account).",
+            stringResource(R.string.whatsapp_note),
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -428,7 +479,7 @@ private fun QuickActionSlot(info: QuickActionInfo, modifier: Modifier, onClick: 
             modifier = Modifier.align(Alignment.TopStart).size(20.dp),
         )
         Text(
-            text = info.label,
+            text = stringResource(info.label),
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
@@ -442,7 +493,7 @@ private fun QuickActionSlot(info: QuickActionInfo, modifier: Modifier, onClick: 
 }
 
 @Composable
-private fun LockScreenPage() {
+internal fun LockScreenPage() {
     val context = LocalContext.current
     val store = rememberStore()
     val on = TesseraTheme.settings.lockScreen
@@ -452,28 +503,28 @@ private fun LockScreenPage() {
     val settings = TesseraTheme.settings
     val chooseLock = rememberPhotoChooser<Unit>(TesseraBackgrounds.LOCK) { store.setLockBackground(LockBackground.Photo) }
 
-    SettingsPage(Category.LockScreen.title) {
-        SwitchRow("tessera lock screen", on) { store.setLockScreen(it) }
+    SettingsPage(stringResource(Category.LockScreen.title)) {
+        SwitchRow(stringResource(R.string.lock_switch), on) { store.setLockScreen(it) }
 
-        SectionLabel("background")
-        Option("none", settings.lockBackground == LockBackground.None, null) { store.setLockBackground(LockBackground.None) }
-        Option("photo", settings.lockBackground == LockBackground.Photo, null) {
+        SectionLabel(stringResource(R.string.background))
+        Option(stringResource(R.string.none), settings.lockBackground == LockBackground.None, null) { store.setLockBackground(LockBackground.None) }
+        Option(stringResource(R.string.photo), settings.lockBackground == LockBackground.Photo, null) {
             if (settings.lockPhotoVersion == 0L) chooseLock(Unit) else store.setLockBackground(LockBackground.Photo)
         }
-        Option("Bing", settings.lockBackground == LockBackground.Bing, "Bing's image of the day; downloads once a day") {
+        Option("Bing", settings.lockBackground == LockBackground.Bing, stringResource(R.string.bing_hint)) {
             store.setLockBackground(LockBackground.Bing)
         }
         // Only with Tessera Weather installed: it fetches the forecast the lock screen shows.
         val weatherInstalled = remember { runCatching { context.packageManager.getPackageInfo("tessera.weather", 0) }.isSuccess }
         if (weatherInstalled || settings.lockBackground == LockBackground.Weather) {
-            Option("weather", settings.lockBackground == LockBackground.Weather, "the weather now, moving, from Tessera Weather") {
+            Option(stringResource(R.string.weather), settings.lockBackground == LockBackground.Weather, stringResource(R.string.weather_hint)) {
                 store.setLockBackground(LockBackground.Weather)
             }
         }
-        ActionLink("choose photo") { chooseLock(Unit) }
-        SwitchRow("darken photo", settings.darkenLockPhoto) { store.setDarkenLockPhoto(it) }
+        ActionLink(stringResource(R.string.choose_photo)) { chooseLock(Unit) }
+        SwitchRow(stringResource(R.string.darken_photo), settings.darkenLockPhoto) { store.setDarkenLockPhoto(it) }
 
-        SectionLabel("PIN")
+        SectionLabel(stringResource(R.string.pin))
         // The launcher keeps the PIN and asks for the current one before changing or removing it.
         fun pinSetup(action: String) {
             runCatching {
@@ -481,25 +532,22 @@ private fun LockScreenPage() {
                     Intent().setClassName("tessera.launcher", "tessera.launcher.PinSetupActivity")
                         .putExtra("tessera.extra.PIN_ACTION", action),
                 )
-            }.onFailure { Toast.makeText(context, "Needs Tessera's launcher", Toast.LENGTH_SHORT).show() }
+            }.onFailure { Toast.makeText(context, context.getString(R.string.needs_launcher), Toast.LENGTH_SHORT).show() }
         }
-        SwitchRow("PIN", settings.pinSet) { on -> pinSetup(if (on) "set" else "remove") }
+        SwitchRow(stringResource(R.string.pin), settings.pinSet) { on -> pinSetup(if (on) "set" else "remove") }
         if (settings.pinSet) {
-            SwitchRow("unlock without pressing ok", settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }
-            ActionLink("change PIN") { pinSetup("change") }
+            SwitchRow(stringResource(R.string.pin_auto), settings.pinAutoUnlock) { store.setPinAutoUnlock(it) }
+            ActionLink(stringResource(R.string.change_pin)) { pinSetup("change") }
         }
 
         if (!barsOn) {
-            Footnote("Needs Tessera's system bars: turn them on under system bars first.")
+            Footnote(stringResource(R.string.needs_bars))
         }
         Footnote(
             if (androidSecure) {
-                "Android's own lock is on too, so after Tessera's you'll also unlock Android's. For one lock, " +
-                    "set Android's screen lock to none and use a Tessera PIN."
+                stringResource(R.string.lock_android_secure)
             } else {
-                "With a PIN, swiping the lock screen up asks for it. Calls and alarms still come through; the lock " +
-                    "returns when they end. A Tessera PIN keeps out someone who picks up the phone, but it isn't " +
-                    "Android's lock: it doesn't take part in Android's storage encryption, and safe mode skips it."
+                stringResource(R.string.lock_pin_note)
             },
         )
     }
@@ -520,7 +568,7 @@ private fun openNavBarServiceSettings(context: Context) {
     if (!opened) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 }
 
-/** A Windows Phone setting: label above, "on"/"off" and the switch below. */
+/** A Windows Phone setting: label above, stringResource(R.string.on)/stringResource(R.string.off) and the switch below. */
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     SectionLabel(label)
@@ -532,7 +580,7 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = if (checked) "on" else "off",
+            text = if (checked) stringResource(R.string.on) else stringResource(R.string.off),
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Light,
             fontSize = 24.sp,
@@ -573,7 +621,7 @@ private fun <T : Any> rememberPhotoChooser(which: String, onSaved: (T) -> Unit):
         if (uri == null || then == null) return@rememberLauncherForActivityResult
         scope.launch {
             val saved = withContext(Dispatchers.IO) { store.saveBackground(which, uri) }
-            if (saved) onSaved(then) else Toast.makeText(context, "Couldn't read that photo", Toast.LENGTH_SHORT).show()
+            if (saved) onSaved(then) else Toast.makeText(context, context.getString(R.string.couldnt_read_photo), Toast.LENGTH_SHORT).show()
         }
     }
     return { then ->
@@ -590,7 +638,7 @@ internal fun rememberStore(): SettingsStore {
 
 @Composable
 internal fun SettingsPage(title: String, content: @Composable ColumnScope.() -> Unit) {
-    TesseraPage(appTitle = "SETTINGS", title = title) {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = title) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -652,4 +700,29 @@ internal fun Option(label: String, selected: Boolean, example: String?, onClick:
             )
         }
     }
+}
+
+/** An accent's name in the app's language. */
+private fun accentName(name: String?): Int = when (name) {
+    "Accent Color" -> R.string.accent_color
+    "Lime" -> R.string.accent_lime
+    "Green" -> R.string.accent_green
+    "Emerald" -> R.string.accent_emerald
+    "Teal" -> R.string.accent_teal
+    "Cyan" -> R.string.accent_cyan
+    "Cobalt" -> R.string.accent_cobalt
+    "Indigo" -> R.string.accent_indigo
+    "Violet" -> R.string.accent_violet
+    "Pink" -> R.string.accent_pink
+    "Magenta" -> R.string.accent_magenta
+    "Red" -> R.string.accent_red
+    "Amber" -> R.string.accent_amber
+    "Gray" -> R.string.accent_gray
+    "Soft Cyan" -> R.string.accent_soft_cyan
+    "Soft Green" -> R.string.accent_soft_green
+    "Soft Violet" -> R.string.accent_soft_violet
+    "Soft Pink" -> R.string.accent_soft_pink
+    "Soft Amber" -> R.string.accent_soft_amber
+    "Soft Teal" -> R.string.accent_soft_teal
+    else -> R.string.custom
 }

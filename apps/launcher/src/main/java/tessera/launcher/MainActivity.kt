@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.ActivityOptions
 import android.content.ComponentName
@@ -310,34 +311,34 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                val demoTiles = remember {
+                val demoTiles = remember(TesseraTheme.settings.language, TesseraTheme.settings.region) {
                     listOf(
-                        TileData("phone", "Phone", TileSize.Medium, TesseraIcons.Phone,
+                        TileData("phone", context.tr(R.string.tile_phone), TileSize.Medium, TesseraIcons.Phone,
                             packageName = CallLogTileSource.dialerPackage(context)),
-                        TileData("people", "People", TileSize.Medium, TesseraIcons.People,
+                        TileData("people", context.tr(R.string.tile_people), TileSize.Medium, TesseraIcons.People,
                             packageName = "tessera.people"),
                         // Live text comes only from real notifications and events.
-                        TileData("messaging", "Messaging", TileSize.Wide, TesseraIcons.Messaging,
+                        TileData("messaging", context.tr(R.string.tile_messaging), TileSize.Wide, TesseraIcons.Messaging,
                             packageName = "tessera.messaging"),
-                        TileData("calendar", "Calendar", TileSize.Medium, TesseraIcons.Calendar,
+                        TileData("calendar", context.tr(R.string.tile_calendar), TileSize.Medium, TesseraIcons.Calendar,
                             accentOverride = TesseraAccents.Violet.color,
                             packageName = "tessera.calendar"),
                         // The phone's own apps, whichever they are on this phone.
-                        TileData("photos", "Photos", TileSize.Medium, TesseraIcons.Photos,
+                        TileData("photos", context.tr(R.string.tile_photos), TileSize.Medium, TesseraIcons.Photos,
                             accentOverride = TesseraAccents.Teal.color,
                             packageName = DefaultApps.gallery(context)),
-                        TileData("camera", "Camera", TileSize.Small, TesseraIcons.Camera,
+                        TileData("camera", context.tr(R.string.tile_camera), TileSize.Small, TesseraIcons.Camera,
                             packageName = DefaultApps.camera(context)),
-                        TileData("music", "Music", TileSize.Small, TesseraIcons.Music,
+                        TileData("music", context.tr(R.string.tile_music), TileSize.Small, TesseraIcons.Music,
                             accentOverride = TesseraAccents.Magenta.color,
                             packageName = DefaultApps.music(context)),
-                        TileData("maps", "Maps", TileSize.Medium, TesseraIcons.Maps,
+                        TileData("maps", context.tr(R.string.tile_maps), TileSize.Medium, TesseraIcons.Maps,
                             accentOverride = TesseraAccents.Emerald.color,
                             packageName = DefaultApps.maps(context)),
-                        TileData("store", "Store", TileSize.Small, TesseraIcons.Store,
+                        TileData("store", context.tr(R.string.tile_store), TileSize.Small, TesseraIcons.Store,
                             accentOverride = TesseraAccents.Green.color,
                             packageName = DefaultApps.store(context)),
-                        TileData("settings", "Settings", TileSize.Small, TesseraIcons.Settings,
+                        TileData("settings", context.tr(R.string.tile_settings), TileSize.Small, TesseraIcons.Settings,
                             packageName = DefaultApps.settings(context)),
                     )
                 }
@@ -464,7 +465,7 @@ class MainActivity : ComponentActivity() {
                                 val portraitCell = portraitWidth / portraitColumns
                                 val allAppsLink: @Composable () -> Unit = {
                                     Text(
-                                        text = "All apps →",
+                                        text = stringResource(R.string.all_apps),
                                         fontFamily = TesseraFontFamily,
                                         fontWeight = FontWeight.Light,
                                         fontSize = 20.sp,
@@ -539,7 +540,7 @@ class MainActivity : ComponentActivity() {
                                                 val next = nextTileAnimation(tile.animation)
                                                 layoutStore.setAnimation(tile.id, next)
                                                 layoutRevision++
-                                                Toast.makeText(context, "animation: ${next.label}", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.tr(R.string.animation_toast, next.label), Toast.LENGTH_SHORT).show()
                                             },
                                             onTileClick = { tile ->
                                                 if (editingTileId != null) {
@@ -597,11 +598,11 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onPinApp = { app ->
                                         if (pinnedStore.isPinned(app.packageName) || app.packageName in demoPackages) {
-                                            Toast.makeText(context, "${app.label} already pinned", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.tr(R.string.already_pinned, app.label), Toast.LENGTH_SHORT).show()
                                         } else {
                                             pinnedStore.pin(app.packageName)
                                             pinnedRevision++
-                                            Toast.makeText(context, "${app.label} pinned to start", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.tr(R.string.pinned_to_start, app.label), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                 )
@@ -617,18 +618,18 @@ class MainActivity : ComponentActivity() {
                     }
                     if (askPhotos && !photosAsked && !locked && editingTileId == null) {
                         TesseraMessageBox(
-                            title = "contact photos",
+                            title = stringResource(R.string.contact_photos),
                             message = "Use the profile pictures from WhatsApp messages for contacts that have no photo? " +
                                 "Photos you chose are never replaced, and the pictures stay on this phone. " +
                                 "You can change this in Tessera Settings > notifications+actions.",
-                            confirmLabel = "use them",
-                            cancelLabel = "no thanks",
+                            confirmLabel = stringResource(R.string.use_them),
+                            cancelLabel = stringResource(R.string.no_thanks),
                             onConfirm = {
                                 photosAsked = true
                                 if (TesseraSettings.write(context, TesseraSettings.KEY_WHATSAPP_PHOTOS, "true")) {
                                     askForContacts()
                                 } else {
-                                    Toast.makeText(context, "Tessera Settings is needed for this", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.tr(R.string.settings_needed), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             onCancel = {
@@ -664,17 +665,17 @@ private const val TILE_NUMBER_SIZE = "00:00"
 
 /** The line under the clock tile's time: "alarm 7:00", with the day on wide tiles; "no alarms". */
 private fun nextAlarmLine(context: Context, use24Hour: Boolean, wide: Boolean): String {
-    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return "no alarms"
+    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return context.tr(R.string.no_alarms)
     val at = java.time.Instant.ofEpochMilli(next.triggerTime).atZone(java.time.ZoneId.systemDefault())
     val locale = Locale.getDefault()
     val time = at.toLocalTime().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")).lowercase(locale)
-    if (!wide) return "alarm $time"
+    if (!wide) return context.tr(R.string.alarm_at, time)
     val day = when (at.toLocalDate()) {
-        LocalDate.now() -> "today"
-        LocalDate.now().plusDays(1) -> "tomorrow"
+        LocalDate.now() -> context.tr(R.string.today)
+        LocalDate.now().plusDays(1) -> context.tr(R.string.tomorrow)
         else -> at.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
     }
-    return "alarm $day $time"
+    return context.tr(R.string.alarm_day_at, day, time)
 }
 
 
@@ -685,9 +686,9 @@ private fun nextAlarmText(context: Context, use24Hour: Boolean): String {
     val locale = Locale.getDefault()
     val time = at.toLocalTime().format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")).lowercase(locale)
     val day = when (at.toLocalDate()) {
-        LocalDate.now() -> "today"
-        LocalDate.now().plusDays(1) -> "tomorrow"
+        LocalDate.now() -> context.tr(R.string.today)
+        LocalDate.now().plusDays(1) -> context.tr(R.string.tomorrow)
         else -> at.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
     }
-    return "next alarm\n$day $time"
+    return context.tr(R.string.next_alarm, day, time)
 }

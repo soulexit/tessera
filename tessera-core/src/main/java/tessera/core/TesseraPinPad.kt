@@ -1,5 +1,6 @@
 package tessera.core
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,6 +118,7 @@ private val KEY_GAP = 6.dp
 
 @Composable
 private fun RowScope.PinKey(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val deleteLabel = stringResource(R.string.tessera_pin_delete)
     val colors = TesseraTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -127,7 +129,7 @@ private fun RowScope.PinKey(label: String, enabled: Boolean, onClick: () -> Unit
             // Metro press feedback: the key lights up in the accent colour.
             .background(if (pressed) colors.accent else colors.control)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
-            .semantics { contentDescription = if (label == BACKSPACE) "delete" else label },
+            .semantics { contentDescription = if (label == BACKSPACE) deleteLabel else label },
         contentAlignment = Alignment.Center,
     ) {
         Text(

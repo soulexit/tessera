@@ -1,5 +1,7 @@
 package tessera.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -38,10 +40,10 @@ import tessera.core.TesseraSettings
 import tessera.core.TesseraTheme
 
 /** Which sound list is open. */
-private enum class SoundKind(val type: Int, val title: String) {
-    Ringtone(RingtoneManager.TYPE_RINGTONE, "ringtone"),
-    Notification(RingtoneManager.TYPE_NOTIFICATION, "notification sound"),
-    Alarm(RingtoneManager.TYPE_ALARM, "alarm tone"),
+private enum class SoundKind(val type: Int, @StringRes val title: Int) {
+    Ringtone(RingtoneManager.TYPE_RINGTONE, R.string.ringtone),
+    Notification(RingtoneManager.TYPE_NOTIFICATION, R.string.notification_sound),
+    Alarm(RingtoneManager.TYPE_ALARM, R.string.alarm_tone),
 }
 
 /**
@@ -77,37 +79,37 @@ internal fun SoundsPage() {
                         context, kind.type,
                         uri?.let(Uri::parse) ?: RingtoneManager.getDefaultUri(kind.type),
                     )
-                }.onFailure { Toast.makeText(context, "Couldn't change it", Toast.LENGTH_SHORT).show() }
+                }.onFailure { Toast.makeText(context, context.getString(R.string.couldnt_change), Toast.LENGTH_SHORT).show() }
             }
             revision++
         }
         return
     }
 
-    SettingsPage(Category.Sounds.title) {
-        SectionLabel("volume")
+    SettingsPage(stringResource(Category.Sounds.title)) {
+        SectionLabel(stringResource(R.string.volume))
         revision.let { }
-        VolumeRow(audio, AudioManager.STREAM_RING, "ringer + notifications")
-        VolumeRow(audio, AudioManager.STREAM_MUSIC, "media + apps")
-        VolumeRow(audio, AudioManager.STREAM_ALARM, "alarms")
+        VolumeRow(audio, AudioManager.STREAM_RING, stringResource(R.string.ringer))
+        VolumeRow(audio, AudioManager.STREAM_MUSIC, stringResource(R.string.media))
+        VolumeRow(audio, AudioManager.STREAM_ALARM, stringResource(R.string.alarms))
 
-        SectionLabel("ringtone")
+        SectionLabel(stringResource(R.string.ringtone))
         TesseraPickerField(soundName(context, currentSound(context, SoundKind.Ringtone, null), SoundKind.Ringtone), {
             if (canWrite) picking = SoundKind.Ringtone else askWrite(context)
         })
-        SectionLabel("notification sound")
+        SectionLabel(stringResource(R.string.notification_sound))
         TesseraPickerField(soundName(context, currentSound(context, SoundKind.Notification, null), SoundKind.Notification), {
             if (canWrite) picking = SoundKind.Notification else askWrite(context)
         })
         if (!canWrite) {
-            Footnote("Android asks you once to let Tessera Settings change the ringtone and notification sound: turn on \"modify system settings\" for it.")
+            Footnote(stringResource(R.string.write_settings_note))
         }
-        SectionLabel("alarm tone")
+        SectionLabel(stringResource(R.string.alarm_tone))
         TesseraPickerField(soundName(context, settings.alarmSound, SoundKind.Alarm), { picking = SoundKind.Alarm })
-        Footnote("Used by Clock & Alarms for alarms set to the default sound. To use your own music file, choose it in Clock & Alarms' settings.")
+        Footnote(stringResource(R.string.alarm_tone_note))
 
         val vibrateCalls = remember(revision) { Settings.System.getInt(context.contentResolver, VIBRATE_WHEN_RINGING, 0) == 1 }
-        SwitchRow("vibrate for calls", vibrateCalls) { on ->
+        SwitchRow(stringResource(R.string.vibrate_calls), vibrateCalls) { on ->
             if (!canWrite) {
                 askWrite(context)
             } else {
@@ -115,8 +117,8 @@ internal fun SoundsPage() {
                 revision++
             }
         }
-        SwitchRow("navigation bar vibration", settings.navBarVibration) { store.setNavBarVibration(it) }
-        ActionLink("more in Android's sound settings") {
+        SwitchRow(stringResource(R.string.nav_vibration), settings.navBarVibration) { store.setNavBarVibration(it) }
+        ActionLink(stringResource(R.string.more_sound)) {
             runCatching { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }
         }
     }
@@ -131,7 +133,7 @@ private fun VolumeRow(audio: AudioManager?, stream: Int, label: String) {
     var level by remember { mutableIntStateOf(audio.getStreamVolume(stream)) }
     val max = remember { audio.getStreamMaxVolume(stream) }
     Text(
-        text = "$label  ${if (level == 0) "off" else level.toString()}",
+        text = "$label  ${if (level == 0) stringResource(R.string.off) else level.toString()}",
         fontFamily = TesseraFontFamily,
         fontSize = 18.sp,
         color = TesseraTheme.colors.textPrimary,
@@ -147,10 +149,10 @@ private fun VolumeRow(audio: AudioManager?, stream: Int, label: String) {
 @Composable
 private fun SoundPicker(kind: SoundKind, current: String?, onCancel: () -> Unit, onPick: (String?) -> Unit) {
     val context = LocalContext.current
-    val sounds by produceState(listOf("phone's default" to ""), kind) {
+    val sounds by produceState(listOf(context.getString(R.string.phones_default) to ""), kind) {
         value = withContext(Dispatchers.IO) {
             val manager = RingtoneManager(context).apply { setType(kind.type) }
-            val list = mutableListOf((if (kind == SoundKind.Alarm) "phone's alarm sound" else "none") to "")
+            val list = mutableListOf(context.getString(if (kind == SoundKind.Alarm) R.string.phones_alarm else R.string.none) to "")
             runCatching {
                 manager.cursor.use { c ->
                     while (c.moveToNext()) list += c.getString(RingtoneManager.TITLE_COLUMN_INDEX) to manager.getRingtoneUri(c.position).toString()
@@ -161,14 +163,14 @@ private fun SoundPicker(kind: SoundKind, current: String?, onCancel: () -> Unit,
     }
     var selected by rememberSaveable { mutableStateOf(current.orEmpty()) }
     TesseraSoundPickerPage(
-        appTitle = "SETTINGS",
-        title = kind.title,
+        appTitle = stringResource(R.string.app_title),
+        title = stringResource(kind.title),
         sounds = sounds.map { TesseraOption(it.first, it.second) },
         selected = selected,
         onSelect = { selected = it },
         onSave = { onPick(selected.ifEmpty { null }) },
         onCancel = onCancel,
-        // "none" plays nothing; the alarm list's first entry is the phone's alarm sound.
+        // stringResource(R.string.none) plays nothing; the alarm list's first entry is the phone's alarm sound.
         previewUri = { value ->
             when {
                 value.isNotEmpty() -> Uri.parse(value)
@@ -190,12 +192,12 @@ private fun currentSound(context: Context, kind: SoundKind, alarm: String?): Str
 }
 
 private fun soundName(context: Context, uri: String?, kind: SoundKind): String {
-    if (uri.isNullOrEmpty()) return if (kind == SoundKind.Alarm) "phone's alarm sound" else "none"
+    if (uri.isNullOrEmpty()) return context.getString(if (kind == SoundKind.Alarm) R.string.phones_alarm else R.string.none)
     // A file chosen in Clock & Alarms is readable only there.
     if (uri.startsWith("content://com.android.providers") || uri.startsWith("content://media")) {
         runCatching { RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context) }.getOrNull()?.let { return it }
     }
-    return "your own file"
+    return context.getString(R.string.your_own_file)
 }
 
 private fun askWrite(context: Context) {

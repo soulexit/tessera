@@ -1,5 +1,6 @@
 package tessera.launcher
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,13 +61,13 @@ fun TileColorMenu(
     ) {
         if (photoThroughTiles) {
             // "default": the start photo shows through, as accent tiles do in this mode.
-            MenuItem("default", current == TileBackgroundChoice.Photo) { onChoose(TileBackgroundChoice.Photo) }
+            MenuItem(stringResource(R.string.tile_default), current == TileBackgroundChoice.Photo) { onChoose(TileBackgroundChoice.Photo) }
         }
         if (liveImages != null) {
-            val label = if (liveImages == LiveImageKind.Photos) "live images: your photos" else "live images: contact photos"
+            val label = stringResource(if (liveImages == LiveImageKind.Photos) R.string.live_your_photos else R.string.live_contact_photos)
             MenuItem(label, current == TileBackgroundChoice.LiveImages) { onChoose(TileBackgroundChoice.LiveImages) }
         }
-        MenuItem("accent color", current == TileBackgroundChoice.Accent) { onChoose(TileBackgroundChoice.Accent) }
+        MenuItem(stringResource(R.string.accent_color), current == TileBackgroundChoice.Accent) { onChoose(TileBackgroundChoice.Accent) }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) {
             val gap = 6.dp
             val perRow = 8

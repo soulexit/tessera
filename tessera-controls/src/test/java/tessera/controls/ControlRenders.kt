@@ -348,6 +348,12 @@ class ControlRenders {
     }
 
     @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkishNotificationPanel() {
+        notificationPanelIn("tr-notification-panel", dark = true)
+    }
+
+    @Test
     fun notificationPanel() {
         notificationPanelIn("notification-panel", dark = true)
     }

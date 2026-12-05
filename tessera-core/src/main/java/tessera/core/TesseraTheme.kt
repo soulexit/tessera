@@ -56,8 +56,9 @@ fun TesseraTheme(
         LocalTesseraColors provides colorScheme,
         LocalTesseraTypography provides DefaultTesseraTypography,
         LocalTesseraSettings provides shared,
-        content = content,
-    )
+    ) {
+        Localized(shared.language, shared.region, content)
+    }
 }
 
 /**
@@ -82,7 +83,8 @@ fun TesseraSystemBars(dark: Boolean) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+/** The activity behind this context, through any wrappers (Tessera's language wraps it). */
+tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

@@ -1,5 +1,6 @@
 package tessera.core
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,9 +52,9 @@ fun TesseraNavBar(
             // The buttons sit together in the middle, not spread to the ends.
             verticalArrangement = Arrangement.Center,
         ) {
-            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
-            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
-            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
+            NavBarButton(TesseraIcons.Recents, stringResource(R.string.tessera_nav_recents), onTouchDown, onRecents, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
+            NavBarButton(TesseraIcons.StartButton, stringResource(R.string.tessera_nav_start), onTouchDown, onStart, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
+            NavBarButton(TesseraIcons.Back, stringResource(R.string.tessera_nav_back), onTouchDown, onBack, Modifier.height(NAV_BUTTON_SIZE).fillMaxWidth())
         }
     } else {
         Row(
@@ -64,9 +65,9 @@ fun TesseraNavBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            NavBarButton(TesseraIcons.Back, "back", onTouchDown, onBack, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
-            NavBarButton(TesseraIcons.StartButton, "start", onTouchDown, onStart, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
-            NavBarButton(TesseraIcons.Recents, "recent apps", onTouchDown, onRecents, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
+            NavBarButton(TesseraIcons.Back, stringResource(R.string.tessera_nav_back), onTouchDown, onBack, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
+            NavBarButton(TesseraIcons.StartButton, stringResource(R.string.tessera_nav_start), onTouchDown, onStart, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
+            NavBarButton(TesseraIcons.Recents, stringResource(R.string.tessera_nav_recents), onTouchDown, onRecents, Modifier.width(NAV_BUTTON_SIZE).fillMaxHeight())
         }
     }
 }

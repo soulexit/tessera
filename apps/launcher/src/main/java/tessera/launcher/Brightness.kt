@@ -11,13 +11,13 @@ import kotlin.math.ln
  * The brightness quick action's steps, tapped through in this order. [value] is the system's
  * 0–255 setting, which is linear in light output, so the steps grow quickly to look even.
  */
-enum class BrightnessLevel(val label: String, val value: Int?) {
-    Dim("dim", 1),
-    Low("low", 8),
-    Mid("mid", 30),
-    High("high", 100),
-    Max("max", 255),
-    Auto("auto", null),
+enum class BrightnessLevel(@androidx.annotation.StringRes val label: Int, val value: Int?) {
+    Dim(R.string.brightness_dim, 1),
+    Low(R.string.brightness_low, 8),
+    Mid(R.string.brightness_mid, 30),
+    High(R.string.brightness_high, 100),
+    Max(R.string.brightness_max, 255),
+    Auto(R.string.brightness_auto, null),
     ;
 
     val next: BrightnessLevel get() = entries[(ordinal + 1) % entries.size]

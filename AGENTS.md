@@ -91,6 +91,7 @@ newer Android; an Android 10 phone crashed on one (`ContentProvider.requireConte
 - Text uses `TesseraFontFamily`. Titles and labels are lowercase, as in Windows Phone.
 - No rounded corners on tiles, fields or buttons, except the round app bar buttons.
 - Put anything a second app needs into a framework module, not into an app.
+- Text people see goes in string resources (`values/strings.xml`), with Turkish in `values-tr/`. Tessera's own language setting (Settings > language+region) reaches Compose through `TesseraTheme`, so use `stringResource`; outside Compose (tiles, services, notifications) use `TesseraLanguage.string(context, id)`. Render Turkish with the `tr-` qualifier (`@Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")`); its words run longer.
 
 ## Gotchas we hit
 

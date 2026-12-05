@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_qa_wifi">Wi-Fi</string>
+    <string name="tessera_qa_bluetooth">Bluetooth</string>
+    <string name="tessera_qa_airplane">airplane mode</string>
+    <string name="tessera_qa_brightness">brightness</string>
+    <string name="tessera_qa_location">location</string>
+    <string name="tessera_qa_rotation">rotation lock</string>
+    <string name="tessera_qa_flashlight">flashlight</string>
+    <string name="tessera_qa_battery_saver">battery saver</string>
+    <string name="tessera_qa_quiet_hours">quiet hours</string>
+    <string name="tessera_qa_mobile_data">mobile data</string>
+    <string name="tessera_qa_hotspot">mobile hotspot</string>
+    <string name="tessera_qa_nfc">NFC</string>
+    <string name="tessera_qa_cast">project</string>
+    <string name="tessera_qa_vpn">VPN</string>
+    <string name="tessera_qa_camera">camera</string>
+    <string name="tessera_qa_all_settings">all settings</string>
+    <string name="tessera_nav_recents">recent apps</string>
+    <string name="tessera_nav_start">start</string>
+    <string name="tessera_nav_back">back</string>
+    <string name="tessera_volume_fewer">fewer volumes</string>
+    <string name="tessera_volume_more">more volumes</string>
+    <string name="tessera_volume_off">off</string>
+    <string name="tessera_vibrate_on">vibrate on</string>
+    <string name="tessera_vibrate_off">vibrate off</string>
+    <string name="tessera_media_previous">previous</string>
+    <string name="tessera_media_pause">pause</string>
+    <string name="tessera_media_play">play</string>
+    <string name="tessera_media_next">next</string>
+    <string name="tessera_panel_expand">expand</string>
+    <string name="tessera_panel_collapse">collapse</string>
+    <string name="tessera_panel_clear_all">clear all</string>
+    <string name="tessera_panel_no_notifications">no new notifications</string>
+    <string name="tessera_pin_delete">delete</string>
+</resources>

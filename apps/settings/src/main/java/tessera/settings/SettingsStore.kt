@@ -16,6 +16,7 @@ import tessera.core.TesseraSettings
 import java.io.File
 import tessera.core.ThemeMode
 import tessera.core.ViewSize
+import tessera.core.Language
 
 // Owns the shared settings. Every write notifies all Tessera apps watching the provider.
 class SettingsStore(private val context: Context) {
@@ -43,6 +44,10 @@ class SettingsStore(private val context: Context) {
     fun setVolumeBar(on: Boolean) = put(TesseraSettings.KEY_VOLUME_BAR, on.toString())
 
     fun setBatteryStyle(style: BatteryStyle) = put(TesseraSettings.KEY_BATTERY_STYLE, style.name)
+
+    fun setLanguage(language: Language) = put(TesseraSettings.KEY_LANGUAGE, language.name)
+
+    fun setRegion(region: String?) = put(TesseraSettings.KEY_REGION, region.orEmpty())
 
     fun setViewSize(size: ViewSize) = put(TesseraSettings.KEY_VIEW_SIZE, size.name)
 
