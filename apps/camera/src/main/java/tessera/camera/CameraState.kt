@@ -1,6 +1,7 @@
 package tessera.camera
 
 import android.content.Context
+import androidx.annotation.StringRes
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Stable
@@ -23,7 +24,7 @@ enum class AspectRatio(val label: String, val portrait: Float) {
     SixteenNine("16:9", 9f / 16f),
 }
 
-enum class GridLines(val label: String) { None("none"), Thirds("rule of thirds"), Crosshair("crosshair") }
+enum class GridLines(@StringRes val label: Int) { None(R.string.grid_none), Thirds(R.string.grid_thirds), Crosshair(R.string.grid_crosshair) }
 
 enum class VideoQuality(val label: String) { Uhd("4K"), Fhd("1080p"), Hd("720p"), Sd("480p") }
 

@@ -147,4 +147,10 @@ class GalleryRenders {
     fun narrow() {
         tessera.render("gallery-narrow", content = gallery())
     }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        tessera.render("tr-gallery-collection", content = gallery())
+    }
 }

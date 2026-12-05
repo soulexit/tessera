@@ -1,5 +1,6 @@
 package tessera.weather
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,7 @@ class WeatherRenders {
             all.forEach { (kind, day) ->
                 Column {
                     WeatherScene(kind, day, Modifier.size(112.dp))
-                    Text(kind.label(day), fontFamily = TesseraFontFamily, fontSize = 12.sp, color = TesseraTheme.colors.textSecondary)
+                    Text(kind.label(LocalContext.current, day), fontFamily = TesseraFontFamily, fontSize = 12.sp, color = TesseraTheme.colors.textSecondary)
                 }
             }
         }

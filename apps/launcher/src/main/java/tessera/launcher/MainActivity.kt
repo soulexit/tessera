@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                     context.registerReceiver(receiver, filter)
                     onDispose { context.unregisterReceiver(receiver) }
                 }
-                val apps = remember(appsRevision) { getInstalledApps(context) }
+                val apps = remember(appsRevision, TesseraTheme.settings.language, TesseraTheme.settings.region) { getInstalledApps(context) }
                 // White glyphs for other apps too (Tessera Settings can turn them off); Tessera's own always.
                 val glyphsOn = TesseraTheme.settings.appGlyphs
                 val ownGlyphs = remember { TESSERA_GLYPHS.mapValues { AppGlyph.Res(it.value) } }
@@ -396,7 +396,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         if (tile.packageName == tessera.weather.SharedWeather.PACKAGE) {
-                            weather?.let { return@map LauncherWeather.tile(tile, it, use24Hour) }
+                            weather?.let { return@map LauncherWeather.tile(context, tile, it, use24Hour) }
                         }
                         if (tile.packageName == CLOCK_PACKAGE) {
                             // A 1×1 tile only has room for the icon; larger ones show the time, and the
@@ -540,7 +540,7 @@ class MainActivity : ComponentActivity() {
                                                 val next = nextTileAnimation(tile.animation)
                                                 layoutStore.setAnimation(tile.id, next)
                                                 layoutRevision++
-                                                Toast.makeText(context, context.tr(R.string.animation_toast, next.label), Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.tr(R.string.animation_toast, context.tr(next.label)), Toast.LENGTH_SHORT).show()
                                             },
                                             onTileClick = { tile ->
                                                 if (editingTileId != null) {

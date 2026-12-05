@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Calculator</string>
+    <string name="plus">plus</string>
+    <string name="minus">minus</string>
+    <string name="times">times</string>
+    <string name="divided_by">divided by</string>
+    <string name="clear">clear</string>
+    <string name="backspace">backspace</string>
+    <string name="percent">percent</string>
+    <string name="change_sign">change sign</string>
+    <string name="decimal_point">decimal point</string>
+    <string name="equals">equals</string>
+    <string name="divide_by_zero">can\'t divide by zero</string>
+</resources>

@@ -1,5 +1,6 @@
 package tessera.camera
 
+import androidx.compose.ui.res.stringResource
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
@@ -101,9 +102,9 @@ fun RollViewer(
         onClose = onClose,
         buttons = { index ->
             val capture = captures[index]
-            if (capture.isVideo) TesseraAppBarButton(TesseraIcons.Play, "play") { onPlay(capture) }
-            TesseraAppBarButton(TesseraIcons.Share, "share") { onShare(capture) }
-            TesseraAppBarButton(TesseraIcons.Delete, "delete") { deleting = capture }
+            if (capture.isVideo) TesseraAppBarButton(TesseraIcons.Play, stringResource(R.string.play)) { onPlay(capture) }
+            TesseraAppBarButton(TesseraIcons.Share, stringResource(R.string.share)) { onShare(capture) }
+            TesseraAppBarButton(TesseraIcons.Delete, stringResource(R.string.delete)) { deleting = capture }
         },
     ) { index ->
         val capture = captures[index]
@@ -119,7 +120,7 @@ fun RollViewer(
                         .clickable { onPlay(capture) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(TesseraIcons.Play), "play", tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(32.dp))
+                    Icon(painterResource(TesseraIcons.Play), stringResource(R.string.play), tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(32.dp))
                 }
             }
         }
@@ -127,9 +128,9 @@ fun RollViewer(
     deleting?.let { capture ->
         TesseraTheme(darkTheme = true) {
             TesseraMessageBox(
-                title = if (capture.isVideo) "delete video?" else "delete photo?",
-                message = "It's removed from your phone.",
-                confirmLabel = "delete",
+                title = if (capture.isVideo) stringResource(R.string.delete_video) else stringResource(R.string.delete_photo),
+                message = stringResource(R.string.removed_from_phone),
+                confirmLabel = stringResource(R.string.delete),
                 onConfirm = { deleting = null; onDelete(capture) },
                 onCancel = { deleting = null },
             )

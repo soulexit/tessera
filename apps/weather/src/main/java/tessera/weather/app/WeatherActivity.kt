@@ -1,5 +1,6 @@
 package tessera.weather.app
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -85,7 +86,6 @@ import tessera.weather.WeatherScene
 import tessera.weather.WindUnit
 import tessera.weather.degrees
 
-private const val APP_TITLE = "WEATHER"
 
 class WeatherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,13 +166,13 @@ private fun WeatherApp(store: WeatherStore) {
             return
         }
         Overlay.Unit -> {
-            TesseraListPickerPage(APP_TITLE, "temperature", TemperatureUnit.entries.map { TesseraOption(it.label, it) }, store.unit) {
+            TesseraListPickerPage(stringResource(R.string.app_title), stringResource(R.string.temperature), TemperatureUnit.entries.map { TesseraOption(it.label, it) }, store.unit) {
                 store.unit = it; overlay = null; refresh(force = true)
             }
             return
         }
         Overlay.Wind -> {
-            TesseraListPickerPage(APP_TITLE, "wind speed", WindUnit.entries.map { TesseraOption(it.label, it) }, store.windUnit) {
+            TesseraListPickerPage(stringResource(R.string.app_title), stringResource(R.string.wind_speed), WindUnit.entries.map { TesseraOption(it.label, it) }, store.windUnit) {
                 store.windUnit = it; overlay = null; refresh(force = true)
             }
             return
@@ -188,13 +188,13 @@ private fun WeatherApp(store: WeatherStore) {
         androidx.compose.runtime.key(withPlaces) {
             val pivot = rememberTesseraPivotState(titles.size, initialPage = first)
             TesseraPivot(
-                appTitle = APP_TITLE,
-                titles = titles,
+                appTitle = stringResource(R.string.app_title),
+                titles = titles.map { pageName(it) },
                 state = pivot,
                 header = { Header(forecast, refreshing) },
                 appBar = {
-                    if (titles[pivot.currentPage] == "places") TesseraAppBarButton(TesseraIcons.Add, "add") { overlay = Overlay.Search }
-                    TesseraAppBarButton(TesseraIcons.Refresh, "refresh", enabled = !refreshing) { refresh(force = true) }
+                    if (titles[pivot.currentPage] == "places") TesseraAppBarButton(TesseraIcons.Add, stringResource(R.string.add)) { overlay = Overlay.Search }
+                    TesseraAppBarButton(TesseraIcons.Refresh, stringResource(R.string.refresh), enabled = !refreshing) { refresh(force = true) }
                 },
             ) { index ->
                 when (titles[index]) {
@@ -220,10 +220,10 @@ private fun WeatherApp(store: WeatherStore) {
         }
         if (askBackground) {
             TesseraMessageBox(
-                title = "location",
-                message = "Keep the weather where you are up to date even when Weather is closed? The tile and the lock screen then follow you when you travel. Android will ask you to allow location all the time.",
-                confirmLabel = "allow",
-                cancelLabel = "not now",
+                title = stringResource(R.string.location),
+                message = stringResource(R.string.loc_bg_ask),
+                confirmLabel = stringResource(R.string.allow),
+                cancelLabel = stringResource(R.string.not_now),
                 onConfirm = {
                     store.askedBackground = true
                     askBackground = false
@@ -247,15 +247,15 @@ private fun LockScreenQuestion(store: WeatherStore) {
     }
     if (!show || settings.lockBackground == LockBackground.Weather) return
     TesseraMessageBox(
-        title = "lock screen",
-        message = "Show the weather on your lock screen, as its background? You can change this later in Tessera Settings, under lock screen.",
-        confirmLabel = "use weather",
-        cancelLabel = "not now",
+        title = stringResource(R.string.lock_screen),
+        message = stringResource(R.string.lock_ask),
+        confirmLabel = stringResource(R.string.use_weather),
+        cancelLabel = stringResource(R.string.not_now),
         onConfirm = {
             store.askedLockScreen = true
             show = false
             if (!TesseraSettings.write(context, TesseraSettings.KEY_LOCK_BACKGROUND, LockBackground.Weather.name)) {
-                android.widget.Toast.makeText(context, "Install Tessera Settings to change the lock screen", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, context.getString(R.string.install_settings), android.widget.Toast.LENGTH_SHORT).show()
             }
         },
         onCancel = { store.askedLockScreen = true; show = false },
@@ -273,7 +273,7 @@ private fun Header(forecast: Forecast?, refreshing: Boolean) {
             Icon(painterResource(TesseraIcons.Location), null, tint = colors.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
         }
         Text(
-            text = forecast?.place?.name?.lowercase(Locale.getDefault()) ?: "weather",
+            text = forecast?.place?.name?.lowercase(Locale.getDefault()) ?: stringResource(R.string.weather),
             fontFamily = TesseraFontFamily,
             fontSize = 22.sp,
             color = colors.accent,
@@ -283,9 +283,9 @@ private fun Header(forecast: Forecast?, refreshing: Boolean) {
     }
     Text(
         text = when {
-            refreshing -> "updating…"
+            refreshing -> stringResource(R.string.updating)
             forecast == null -> ""
-            else -> "updated ${ago(Duration.between(forecast.fetchedAt, now))}"
+            else -> stringResource(R.string.updated, ago(Duration.between(forecast.fetchedAt, now)))
         },
         fontFamily = TesseraFontFamily,
         fontSize = 14.sp,
@@ -293,11 +293,24 @@ private fun Header(forecast: Forecast?, refreshing: Boolean) {
     )
 }
 
+/** A pivot page's title; the pages are told apart by their English names. */
+@Composable
+private fun pageName(page: String): String = stringResource(
+    when (page) {
+        "places" -> R.string.pg_places
+        "today" -> R.string.pg_today
+        "tomorrow" -> R.string.pg_tomorrow
+        "week" -> R.string.pg_week
+        else -> R.string.pg_settings
+    },
+)
+
+@Composable
 private fun ago(d: Duration): String = when {
-    d.toMinutes() < 1 -> "just now"
-    d.toMinutes() < 60 -> "${d.toMinutes()} min ago"
-    d.toHours() < 24 -> if (d.toHours() == 1L) "1 hour ago" else "${d.toHours()} hours ago"
-    else -> "${d.toDays()} days ago"
+    d.toMinutes() < 1 -> stringResource(R.string.just_now)
+    d.toMinutes() < 60 -> stringResource(R.string.min_ago, d.toMinutes().toInt())
+    d.toHours() < 24 -> if (d.toHours() == 1L) stringResource(R.string.hour_ago) else stringResource(R.string.hours_ago, d.toHours().toInt())
+    else -> stringResource(R.string.days_ago, d.toDays().toInt())
 }
 
 @Composable
@@ -305,14 +318,14 @@ private fun Empty(store: WeatherStore, refreshing: Boolean, onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Body(
             when {
-                refreshing -> "Getting the weather…"
-                store.useLocation && !store.canUseLocation() -> "Allow location to see the weather where you are, or add a place."
-                else -> "No weather yet. Check the connection, or add a place."
+                refreshing -> stringResource(R.string.getting)
+                store.useLocation && !store.canUseLocation() -> stringResource(R.string.allow_loc)
+                else -> stringResource(R.string.no_weather)
             },
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "add a place",
+            stringResource(R.string.add_place),
             fontFamily = TesseraFontFamily,
             fontSize = 20.sp,
             color = TesseraTheme.colors.accent,
@@ -330,18 +343,18 @@ private fun TodayPage(f: Forecast, animate: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(degrees(c.temperature), fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 88.sp, lineHeight = 96.sp, color = colors.textPrimary)
-                Text(c.kind.label(c.isDay), fontFamily = TesseraFontFamily, fontSize = 24.sp, color = colors.textPrimary)
+                Text(c.kind.label(LocalContext.current, c.isDay), fontFamily = TesseraFontFamily, fontSize = 24.sp, color = colors.textPrimary)
             }
             Picture(c.kind, c.isDay, animate, Modifier.size(140.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Detail("feels like", degrees(c.feelsLike))
+        Detail(stringResource(R.string.feels_like), degrees(c.feelsLike))
         today?.let { Detail("high / low", "${degrees(it.high)} / ${degrees(it.low)}") }
         Detail("humidity", "${c.humidity}%")
         Detail("wind", "${Math.round(c.wind)} ${f.windUnit.label}")
         today?.let { Detail("chance of rain", "${it.rainChance}%") }
 
-        SectionTitle("next hours")
+        SectionTitle(stringResource(R.string.next_hours))
         f.hoursFrom(LocalDateTime.now()).take(12).forEach { HourRow(it) }
         Attribution()
     }
@@ -359,16 +372,16 @@ private fun TomorrowPage(f: Forecast, animate: Boolean) {
                     "${degrees(day.high)} / ${degrees(day.low)}",
                     fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 56.sp, lineHeight = 64.sp, color = colors.textPrimary,
                 )
-                Text(day.kind.label(true), fontFamily = TesseraFontFamily, fontSize = 24.sp, color = colors.textPrimary)
+                Text(day.kind.label(LocalContext.current, true), fontFamily = TesseraFontFamily, fontSize = 24.sp, color = colors.textPrimary)
                 Text(dayName(day.date), fontFamily = TesseraFontFamily, fontSize = 16.sp, color = colors.textSecondary)
             }
             Picture(day.kind, true, animate, Modifier.size(140.dp))
         }
         Spacer(Modifier.height(12.dp))
         Detail("chance of rain", "${day.rainChance}%")
-        day.sunrise?.let { Detail("sunrise", clock(it)) }
-        day.sunset?.let { Detail("sunset", clock(it)) }
-        SectionTitle("through the day")
+        day.sunrise?.let { Detail(stringResource(R.string.sunrise), clock(it)) }
+        day.sunset?.let { Detail(stringResource(R.string.sunset), clock(it)) }
+        SectionTitle(stringResource(R.string.through_day))
         f.hoursOn(day.date).filter { it.time.hour % 3 == 0 }.forEach { HourRow(it) }
         Attribution()
     }
@@ -389,7 +402,7 @@ private fun Picture(kind: WeatherKind, isDay: Boolean, animate: Boolean, modifie
         WeatherScene(kind, isDay, modifier)
     } else {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Icon(painterResource(kind.icon(isDay)), kind.label(isDay), tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(72.dp))
+            Icon(painterResource(kind.icon(isDay)), kind.label(LocalContext.current, isDay), tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(72.dp))
         }
     }
 }
@@ -400,7 +413,7 @@ private fun HourRow(h: HourWeather) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(clock(h.time), fontFamily = TesseraFontFamily, fontSize = 18.sp, color = colors.textSecondary, modifier = Modifier.width(84.dp))
-        Icon(painterResource(h.kind.icon(h.isDay)), h.kind.label(h.isDay), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+        Icon(painterResource(h.kind.icon(h.isDay)), h.kind.label(LocalContext.current, h.isDay), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
         Text(degrees(h.temperature), fontFamily = TesseraFontFamily, fontSize = 18.sp, color = colors.textPrimary, modifier = Modifier.padding(start = 16.dp).weight(1f))
         if (h.rainChance > 0) Text("${h.rainChance}%", fontFamily = TesseraFontFamily, fontSize = 16.sp, color = colors.accent)
     }
@@ -410,11 +423,11 @@ private fun HourRow(h: HourWeather) {
 private fun DayRow(d: DayWeather) {
     val colors = TesseraTheme.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(d.kind.icon(true)), d.kind.label(true), tint = colors.textPrimary, modifier = Modifier.size(28.dp))
+        Icon(painterResource(d.kind.icon(true)), d.kind.label(LocalContext.current, true), tint = colors.textPrimary, modifier = Modifier.size(28.dp))
         Column(Modifier.padding(start = 16.dp).weight(1f)) {
             Text(dayName(d.date), fontFamily = TesseraFontFamily, fontSize = 20.sp, color = colors.textPrimary)
             Text(
-                d.kind.label(true) + if (d.rainChance > 0) " · ${d.rainChance}% rain" else "",
+                d.kind.label(LocalContext.current, true) + if (d.rainChance > 0) " · " + stringResource(R.string.rain_chance, d.rainChance) else "",
                 fontFamily = TesseraFontFamily, fontSize = 14.sp, color = colors.textSecondary,
             )
         }
@@ -439,25 +452,25 @@ private fun PlacesPage(forecasts: List<Forecast>, selected: Int, onSelect: (Int)
             ) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (f.place.current) Icon(painterResource(TesseraIcons.Location), "your location", tint = colors.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                        if (f.place.current) Icon(painterResource(TesseraIcons.Location), stringResource(R.string.your_location), tint = colors.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
                         Text(
                             f.place.name.lowercase(Locale.getDefault()),
                             fontFamily = TesseraFontFamily, fontSize = 24.sp,
                             color = if (i == selected) colors.accent else colors.textPrimary,
                         )
                     }
-                    Text(f.current.kind.label(f.current.isDay), fontFamily = TesseraFontFamily, fontSize = 14.sp, color = colors.textSecondary)
+                    Text(f.current.kind.label(LocalContext.current, f.current.isDay), fontFamily = TesseraFontFamily, fontSize = 14.sp, color = colors.textSecondary)
                 }
                 Text(degrees(f.current.temperature), fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 36.sp, color = colors.textPrimary)
             }
         }
-        Body("Hold a place to remove it.")
+        Body(stringResource(R.string.hold_remove))
     }
     removing?.let { place ->
         TesseraMessageBox(
-            title = "remove place",
-            message = "Remove ${place.name} from your places?",
-            confirmLabel = "remove",
+            title = stringResource(R.string.remove_place),
+            message = stringResource(R.string.remove_q, place.name),
+            confirmLabel = stringResource(R.string.remove),
             onConfirm = { onRemove(place); removing = null },
             onCancel = { removing = null },
         )
@@ -478,11 +491,11 @@ private fun SearchPage(onPick: (Place) -> Unit) {
         failed = found.isFailure
         results = found.getOrDefault(emptyList())
     }
-    TesseraPage(appTitle = APP_TITLE, title = "add a place") {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.add_place)) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             TesseraTextField(query, { query = it }, Modifier.fillMaxWidth())
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (failed) Body("Couldn't search. Check the connection.")
+                if (failed) Body(stringResource(R.string.search_failed))
                 results.forEach { place ->
                     Column(Modifier.fillMaxWidth().combinedClickable(onClick = { onPick(place) }).padding(vertical = 10.dp)) {
                         Text(place.name.lowercase(Locale.getDefault()), fontFamily = TesseraFontFamily, fontSize = 22.sp, color = colors.textPrimary)
@@ -499,14 +512,14 @@ private fun SettingsPage(store: WeatherStore, onPick: (Overlay) -> Unit, onAddPl
     var revision by remember { mutableIntStateOf(0) }
     revision.let { }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Label("temperature")
+        Label(stringResource(R.string.temperature))
         TesseraPickerField(store.unit.label, { onPick(Overlay.Unit) })
-        Label("wind speed")
+        Label(stringResource(R.string.wind_speed))
         TesseraPickerField(store.windUnit.label, { onPick(Overlay.Wind) })
-        SwitchRow("use my location", store.useLocation) {
+        SwitchRow(stringResource(R.string.use_location), store.useLocation) {
             store.useLocation = it; revision++; onLocation(); onChanged()
         }
-        Body("Shows the weather where you are first. Your rough location is only sent to Open-Meteo, to get its forecast.")
+        Body(stringResource(R.string.loc_note))
         if (store.useLocation && store.canUseLocation()) {
             // Android grants this separately ("allow all the time"); on Android 11 and later only on
             // its own settings page, which asking opens. Taking it away is done there too.
@@ -519,7 +532,7 @@ private fun SettingsPage(store: WeatherStore, onPick: (Overlay) -> Unit, onAddPl
                 lifecycle.addObserver(o)
                 onDispose { lifecycle.removeObserver(o) }
             }
-            SwitchRow("update location in the background", background) { on ->
+            SwitchRow(stringResource(R.string.bg_location), background) { on ->
                 if (on) {
                     ask.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                 } else {
@@ -530,13 +543,13 @@ private fun SettingsPage(store: WeatherStore, onPick: (Overlay) -> Unit, onAddPl
                 }
             }
             Body(
-                if (background) "The tile and lock screen follow you when you travel, without opening Weather."
-                else "Off: the tile and lock screen keep the place Weather last found, until you open it again.",
+                if (background) stringResource(R.string.bg_on)
+                else stringResource(R.string.bg_off),
             )
         }
-        SwitchRow("animations", store.animations) { store.animations = it; revision++; onChanged() }
-        Label("places")
-        TesseraPickerField("add a place", onAddPlace)
+        SwitchRow(stringResource(R.string.animations), store.animations) { store.animations = it; revision++; onChanged() }
+        Label(stringResource(R.string.places))
+        TesseraPickerField(stringResource(R.string.add_place), onAddPlace)
         Spacer(Modifier.height(24.dp))
         Attribution()
     }
@@ -583,11 +596,12 @@ private fun Attribution() {
     Text(OpenMeteo.ATTRIBUTION, fontFamily = TesseraFontFamily, fontSize = 13.sp, color = TesseraTheme.colors.textTertiary, modifier = Modifier.padding(vertical = 16.dp))
 }
 
+@Composable
 private fun dayName(date: LocalDate): String {
     val today = LocalDate.now()
     return when (date) {
-        today -> "today"
-        today.plusDays(1) -> "tomorrow"
+        today -> stringResource(R.string.pg_today)
+        today.plusDays(1) -> stringResource(R.string.pg_tomorrow)
         else -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).lowercase(Locale.getDefault())
     }
 }

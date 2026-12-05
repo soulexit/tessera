@@ -1,5 +1,7 @@
 package tessera.phone
 
+import tessera.core.TesseraLanguage
+import androidx.compose.ui.res.stringResource
 import android.app.role.RoleManager
 import android.content.ContentValues
 import android.content.Context
@@ -14,16 +16,13 @@ import tessera.contacts.Contacts
 internal object PhonePrefs {
     private fun prefs(context: Context) = context.getSharedPreferences("phone", Context.MODE_PRIVATE)
 
-    private val defaultReplies = listOf(
-        "Can't talk now. Call you later?",
-        "I'm on my way.",
-        "I'll call you back.",
-        "Text me, please.",
-    )
+    // In Tessera's language, until the user changes them.
+    private fun defaultReplies(context: Context) =
+        listOf(R.string.reply_0, R.string.reply_1, R.string.reply_2, R.string.reply_3).map { TesseraLanguage.string(context, it) }
 
     fun replies(context: Context): List<String> {
-        val stored = prefs(context).getString("replies", null) ?: return defaultReplies
-        return runCatching { JSONArray(stored).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(defaultReplies)
+        val stored = prefs(context).getString("replies", null) ?: return defaultReplies(context)
+        return runCatching { JSONArray(stored).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(defaultReplies(context))
     }
 
     fun setReplies(context: Context, replies: List<String>) =

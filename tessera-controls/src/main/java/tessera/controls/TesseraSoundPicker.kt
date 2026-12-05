@@ -1,5 +1,6 @@
 package tessera.controls
 
+import androidx.compose.ui.res.stringResource
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
@@ -83,12 +84,12 @@ fun TesseraSoundPickerPage(
         title = title,
         appBar = {
             if (player != null) {
-                TesseraAppBarButton(TesseraIcons.Pause, "stop") { stop() }
+                TesseraAppBarButton(TesseraIcons.Pause, stringResource(R.string.tessera_stop)) { stop() }
             } else {
-                TesseraAppBarButton(TesseraIcons.Play, "play", enabled = previewUri(selected) != null) { play() }
+                TesseraAppBarButton(TesseraIcons.Play, stringResource(R.string.tessera_play), enabled = previewUri(selected) != null) { play() }
             }
-            TesseraAppBarButton(TesseraIcons.Check, "save") { stop(); onSave() }
-            TesseraAppBarButton(TesseraIcons.Close, "cancel") { stop(); onCancel() }
+            TesseraAppBarButton(TesseraIcons.Check, stringResource(R.string.tessera_save)) { stop(); onSave() }
+            TesseraAppBarButton(TesseraIcons.Close, stringResource(R.string.tessera_cancel)) { stop(); onCancel() }
         },
     ) {
         LazyColumn(

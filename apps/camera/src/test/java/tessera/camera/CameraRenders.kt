@@ -134,4 +134,13 @@ class CameraRenders {
         val state = ui { dial = Pro.Shutter }
         tessera.render("camera-narrow", content = camera(state))
     }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        val content = camera(ui { pro = ProSettings().with(Pro.Iso, 3); dial = Pro.WhiteBalance })
+        tessera.render("tr-camera", content = content)
+        settle()
+        tessera.render("tr-camera", content = content)
+    }
 }

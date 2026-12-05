@@ -1,5 +1,7 @@
 package tessera.phone
 
+import tessera.core.TesseraLanguage
+import androidx.compose.ui.res.stringResource
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,7 +27,8 @@ data class CallInfo(
     val connectedAt: Long = 0,
 ) {
     val incoming: Boolean get() = state == Call.STATE_RINGING
-    val title: String get() = contact?.name ?: number.ifBlank { "private number" }
+    fun title(context: Context): String =
+        contact?.name ?: number.ifBlank { TesseraLanguage.string(context, tessera.contacts.R.string.tessera_private_number) }
 }
 
 /** Where the call's sound goes, as the in-call screen offers it. */
@@ -156,9 +159,9 @@ internal object Notifications {
     private fun channels(context: Context): NotificationManager {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(INCOMING, "incoming calls", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
+            NotificationChannel(INCOMING, TesseraLanguage.string(context, R.string.ch_incoming), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
         )
-        manager.createNotificationChannel(NotificationChannel(ONGOING, "ongoing calls", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(ONGOING, TesseraLanguage.string(context, R.string.ch_ongoing), NotificationManager.IMPORTANCE_LOW))
         return manager
     }
 
@@ -171,8 +174,8 @@ internal object Notifications {
         )
         val builder = Notification.Builder(context, if (info.incoming) INCOMING else ONGOING)
             .setSmallIcon(tessera.core.R.drawable.ic_tessera_phone)
-            .setContentTitle(info.title)
-            .setContentText(if (info.incoming) "incoming call" else "call in progress, tap to return")
+            .setContentTitle(info.title(context))
+            .setContentText(TesseraLanguage.string(context, if (info.incoming) R.string.incoming_call else R.string.in_progress))
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(open)

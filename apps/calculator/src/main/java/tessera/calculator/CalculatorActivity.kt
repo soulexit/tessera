@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +79,8 @@ class CalculatorActivity : ComponentActivity() {
 /** One key on the pad: what it shows, what a screen reader says, and what it does. */
 private class Key(
     val label: String,
-    val spoken: String,
+    /** What a screen reader says; 0 says [label]. */
+    @StringRes val spoken: Int,
     val kind: KeyKind,
     val icon: Int = 0,
     val press: (Calculator) -> Calculator,
@@ -85,24 +88,24 @@ private class Key(
 
 private enum class KeyKind { Digit, Function, Equals }
 
-private fun digitKey(d: Char) = Key(d.toString(), d.toString(), KeyKind.Digit) { it.digit(d) }
+private fun digitKey(d: Char) = Key(d.toString(), 0, KeyKind.Digit) { it.digit(d) }
 private fun opKey(op: Op) = Key(op.symbol, op.spoken, KeyKind.Function) { it.op(op) }
 
 private fun keys(decimalMark: Char) = listOf(
     listOf(
-        Key("C", "clear", KeyKind.Function) { it.clear() },
-        Key("", "backspace", KeyKind.Function, icon = TesseraIcons.Backspace) { it.backspace() },
-        Key("%", "percent", KeyKind.Function) { it.percent() },
+        Key("C", R.string.clear, KeyKind.Function) { it.clear() },
+        Key("", R.string.backspace, KeyKind.Function, icon = TesseraIcons.Backspace) { it.backspace() },
+        Key("%", R.string.percent, KeyKind.Function) { it.percent() },
         opKey(Op.Divide),
     ),
     listOf(digitKey('7'), digitKey('8'), digitKey('9'), opKey(Op.Multiply)),
     listOf(digitKey('4'), digitKey('5'), digitKey('6'), opKey(Op.Subtract)),
     listOf(digitKey('1'), digitKey('2'), digitKey('3'), opKey(Op.Add)),
     listOf(
-        Key("±", "change sign", KeyKind.Function) { it.negate() },
+        Key("±", R.string.change_sign, KeyKind.Function) { it.negate() },
         digitKey('0'),
-        Key(decimalMark.toString(), "decimal point", KeyKind.Digit) { it.point() },
-        Key("=", "equals", KeyKind.Equals) { it.equals() },
+        Key(decimalMark.toString(), R.string.decimal_point, KeyKind.Digit) { it.point() },
+        Key("=", R.string.equals, KeyKind.Equals) { it.equals() },
     ),
 )
 
@@ -177,7 +180,7 @@ private fun typed(calc: Calculator, char: Char, keyCode: Int, decimalMark: Char)
 private fun Display(calc: Calculator, locale: Locale, modifier: Modifier) {
     val context = LocalContext.current
     val colors = TesseraTheme.colors
-    val text = calc.display(locale)
+    val text = if (calc.error) stringResource(R.string.divide_by_zero) else calc.display(locale)
     Column(
         modifier = modifier
             .padding(horizontal = 8.dp)
@@ -251,13 +254,14 @@ private fun RowScope.KeyButton(key: Key, onClick: () -> Unit) {
         else -> colors.chrome
     }
     val ink = if (pressed || key.kind == KeyKind.Equals) colors.textOnAccent else colors.textPrimary
+    val spoken = if (key.spoken != 0) stringResource(key.spoken) else key.label
     Box(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
             .background(background)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .semantics { contentDescription = key.spoken },
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         if (key.icon != 0) {

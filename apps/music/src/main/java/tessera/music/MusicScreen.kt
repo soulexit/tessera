@@ -1,5 +1,7 @@
 package tessera.music
 
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,7 +75,6 @@ import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraTheme
 
-internal const val APP_TITLE = "MUSIC"
 
 /** Album covers and station logos: the phone's and the web's in the app, painted ones in renders. */
 interface Artwork {
@@ -163,17 +164,17 @@ private fun Home(
     actions: MusicActions,
     open: (Page) -> Unit,
 ) {
-    val titles = listOf("artists", "albums", "songs", "radio")
+    val titles = listOf(stringResource(R.string.artists), stringResource(R.string.albums), stringResource(R.string.songs), stringResource(R.string.radio))
     val state = rememberTesseraPivotState(titles.size)
     TesseraPivot(
-        appTitle = APP_TITLE,
+        appTitle = stringResource(R.string.app_title),
         titles = titles,
         state = state,
         appBar = {
             if (library != null && library.songs.isNotEmpty()) {
-                TesseraAppBarButton(TesseraIcons.Shuffle, "shuffle all") { player.playSongs(library.songs, shuffle = true) }
+                TesseraAppBarButton(TesseraIcons.Shuffle, stringResource(R.string.shuffle_all)) { player.playSongs(library.songs, shuffle = true) }
             }
-            TesseraAppBarButton(TesseraIcons.Settings, "settings") { open(Page.Settings) }
+            TesseraAppBarButton(TesseraIcons.Settings, stringResource(R.string.settings)) { open(Page.Settings) }
         },
     ) { index ->
         Column(Modifier.fillMaxSize()) {
@@ -182,7 +183,7 @@ private fun Home(
                     index == 3 -> RadioPage(radio, player, actions, open)
                     access == MusicAccess.None -> AskAccess(actions.askAccess)
                     library == null -> Unit
-                    library.songs.isEmpty() -> Note("No music on this phone yet. Songs you copy to it show up here.")
+                    library.songs.isEmpty() -> Note(stringResource(R.string.no_music))
                     index == 0 -> ArtistsList(library, open)
                     index == 1 -> AlbumsList(library.albums, open)
                     else -> SongsList(library.songs, player)
@@ -265,10 +266,14 @@ private fun ArtistsList(library: Library, open: (Page) -> Unit) {
     }
 }
 
-internal fun counts(albums: Int, songs: Int): String =
-    "${plural(albums, "album")}, ${plural(songs, "song")}"
+@Composable
+internal fun counts(albums: Int, songs: Int): String = "${albumCount(albums)}, ${songCount(songs)}"
 
-private fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
+@Composable
+private fun albumCount(n: Int) = if (n == 1) stringResource(R.string.album_1) else stringResource(R.string.albums_n, n)
+
+@Composable
+private fun songCount(n: Int) = if (n == 1) stringResource(R.string.song_1) else stringResource(R.string.songs_n, n)
 
 @Composable
 private fun AlbumsList(albums: List<Album>, open: (Page) -> Unit) {
@@ -373,17 +378,17 @@ private fun ArtBox(image: ImageBitmap?, size: Dp, modifier: Modifier = Modifier)
 @Composable
 private fun ArtistPage(artist: Artist, now: NowPlaying?, player: PlayerActions, open: (Page) -> Unit) {
     TesseraPage(
-        appTitle = APP_TITLE,
+        appTitle = stringResource(R.string.app_title),
         title = artist.name.lowercase(Locale.getDefault()),
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Play, "play") { player.playSongs(artist.songs) }
-            TesseraAppBarButton(TesseraIcons.Shuffle, "shuffle") { player.playSongs(artist.songs, shuffle = true) }
+            TesseraAppBarButton(TesseraIcons.Play, stringResource(R.string.play)) { player.playSongs(artist.songs) }
+            TesseraAppBarButton(TesseraIcons.Shuffle, stringResource(R.string.shuffle)) { player.playSongs(artist.songs, shuffle = true) }
         },
     ) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-            section("albums")
+            section(R.string.albums)
             items(artist.albums, key = { "al_${it.id}" }) { album -> AlbumRow(album) { open(Page.OfAlbum(album.id)) } }
-            section("songs")
+            section(R.string.songs)
             items(artist.songs.size, key = { "s_${artist.songs[it].id}" }) { i ->
                 val song = artist.songs[i]
                 TwoLines(song.title, "${song.album} · ${duration(song.durationMs)}", Modifier.clickable { player.playSongs(artist.songs, i) })
@@ -393,10 +398,10 @@ private fun ArtistPage(artist: Artist, now: NowPlaying?, player: PlayerActions, 
     }
 }
 
-private fun LazyListScope.section(title: String) {
+private fun LazyListScope.section(@StringRes title: Int, vararg args: Any) {
     item(key = "section_$title") {
         Text(
-            text = title,
+            text = stringResource(title, *args),
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Light,
             fontSize = 24.sp,
@@ -409,11 +414,11 @@ private fun LazyListScope.section(title: String) {
 @Composable
 private fun AlbumPage(album: Album, now: NowPlaying?, player: PlayerActions, open: (Page) -> Unit) {
     TesseraPage(
-        appTitle = APP_TITLE,
+        appTitle = stringResource(R.string.app_title),
         title = album.title.lowercase(Locale.getDefault()),
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Play, "play") { player.playSongs(album.songs) }
-            TesseraAppBarButton(TesseraIcons.Shuffle, "shuffle") { player.playSongs(album.songs, shuffle = true) }
+            TesseraAppBarButton(TesseraIcons.Play, stringResource(R.string.play)) { player.playSongs(album.songs) }
+            TesseraAppBarButton(TesseraIcons.Shuffle, stringResource(R.string.shuffle)) { player.playSongs(album.songs, shuffle = true) }
         },
     ) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -423,7 +428,7 @@ private fun AlbumPage(album: Album, now: NowPlaying?, player: PlayerActions, ope
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(album.artist, fontFamily = TesseraFontFamily, fontSize = 20.sp, color = TesseraTheme.colors.textPrimary, maxLines = 2)
                         Text(
-                            "${plural(album.songs.size, "song")} · ${duration(album.songs.sumOf { it.durationMs })}",
+                            "${songCount(album.songs.size)} · ${duration(album.songs.sumOf { it.durationMs })}",
                             fontFamily = TesseraFontFamily, fontSize = 14.sp, color = TesseraTheme.colors.textSecondary,
                         )
                     }
@@ -471,42 +476,42 @@ private fun RadioPage(radio: RadioLists, player: PlayerActions, actions: MusicAc
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
         item(key = "search") {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Text("search stations", fontFamily = TesseraFontFamily, fontSize = 14.sp, color = TesseraTheme.colors.textSecondary)
+                Text(stringResource(R.string.search_stations), fontFamily = TesseraFontFamily, fontSize = 14.sp, color = TesseraTheme.colors.textSecondary)
                 TesseraTextField(query, { query = it }, Modifier.padding(top = 4.dp, bottom = 4.dp))
             }
         }
         val found = results
         when {
             query.isNotBlank() -> when {
-                found == null -> item(key = "wait") { Note(if (searching) "searching…" else "") }
-                found.isEmpty() -> item(key = "none") { Note("No stations by that name.") }
+                found == null -> item(key = "wait") { Note(if (searching) stringResource(R.string.searching) else "") }
+                found.isEmpty() -> item(key = "none") { Note(stringResource(R.string.no_stations)) }
                 else -> items(found, key = { "r_${it.uuid}" }) { StationRow(it, play) }
             }
             radio.failed -> item(key = "failed") {
                 Column {
-                    Note("Couldn't reach the station directory. Check the connection.")
-                    TesseraButton("try again", actions.reloadRadio, Modifier.padding(horizontal = 16.dp))
+                    Note(stringResource(R.string.no_directory))
+                    TesseraButton(stringResource(R.string.try_again), actions.reloadRadio, Modifier.padding(horizontal = 16.dp))
                 }
             }
             else -> {
                 if (radio.favourites.isNotEmpty()) {
-                    section("favourites")
+                    section(R.string.favourites)
                     items(radio.favourites, key = { "f_${it.uuid}" }) { StationRow(it, play) }
                 }
                 if (radio.near.isNotEmpty()) {
-                    section(if (radio.country.isEmpty()) "near you" else "popular in ${radio.country.lowercase(Locale.getDefault())}")
+                    if (radio.country.isEmpty()) section(R.string.near_you) else section(R.string.popular_in, radio.country.lowercase(Locale.getDefault()))
                     items(radio.near, key = { "n_${it.uuid}" }) { StationRow(it, play) }
                 }
                 if (radio.popular.isNotEmpty()) {
-                    section("popular worldwide")
+                    section(R.string.popular_worldwide)
                     items(radio.popular, key = { "p_${it.uuid}" }) { StationRow(it, play) }
                 }
-                if (radio.loading) item(key = "loading") { Note("finding stations…") }
+                if (radio.loading) item(key = "loading") { Note(stringResource(R.string.finding_stations)) }
             }
         }
         item(key = "credit") {
             Text(
-                text = "Stations from Radio Browser, a free community directory.",
+                text = stringResource(R.string.credit),
                 fontFamily = TesseraFontFamily, fontSize = 12.sp, color = TesseraTheme.colors.textTertiary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
@@ -545,7 +550,7 @@ private fun NowPlayingStrip(now: NowPlaying, player: PlayerActions, onOpen: () -
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        RoundButton(if (now.playing) TesseraIcons.Pause else TesseraIcons.Play, if (now.playing) "pause" else "play", 40.dp, onClick = player::toggle)
+        RoundButton(if (now.playing) TesseraIcons.Pause else TesseraIcons.Play, if (now.playing) stringResource(R.string.pause) else stringResource(R.string.play), 40.dp, onClick = player::toggle)
     }
 }
 
@@ -583,7 +588,7 @@ private fun NowPlayingPage(now: NowPlaying, player: PlayerActions, favourites: L
             .navigationBarsPadding(),
     ) {
         Text(
-            text = APP_TITLE + if (now.radio) " · RADIO" else "",
+            text = stringResource(R.string.app_title) + if (now.radio) stringResource(R.string.radio_title) else "",
             fontFamily = TesseraFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.textPrimary,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp),
         )
@@ -600,7 +605,7 @@ private fun NowPlayingPage(now: NowPlaying, player: PlayerActions, favourites: L
                 NowArt(now, side)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (now.radio) now.onAir ?: "live" else now.title,
+                    text = if (now.radio) now.onAir ?: stringResource(R.string.live) else now.title,
                     fontFamily = TesseraFontFamily, fontSize = 22.sp, color = colors.textPrimary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = side),
                 )
@@ -619,22 +624,22 @@ private fun NowPlayingPage(now: NowPlaying, player: PlayerActions, favourites: L
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundButton(TesseraIcons.Previous, "previous", 56.dp, enabled = now.hasPrevious, onClick = player::previous)
-            RoundButton(if (now.playing) TesseraIcons.Pause else TesseraIcons.Play, if (now.playing) "pause" else "play", 72.dp, onClick = player::toggle)
-            RoundButton(TesseraIcons.Next, "next", 56.dp, enabled = now.hasNext, onClick = player::next)
+            RoundButton(TesseraIcons.Previous, stringResource(R.string.previous), 56.dp, enabled = now.hasPrevious, onClick = player::previous)
+            RoundButton(if (now.playing) TesseraIcons.Pause else TesseraIcons.Play, if (now.playing) stringResource(R.string.pause) else stringResource(R.string.play), 72.dp, onClick = player::toggle)
+            RoundButton(TesseraIcons.Next, stringResource(R.string.next), 56.dp, enabled = now.hasNext, onClick = player::next)
         }
         TesseraAppBar(buttons = {
             if (now.radio) {
                 val station = now.station
                 val favourite = station != null && favourites.any { it.uuid == station.uuid }
-                TesseraAppBarButton(if (favourite) TesseraIcons.StarFilled else TesseraIcons.Star, if (favourite) "unfavourite" else "favourite") {
+                TesseraAppBarButton(if (favourite) TesseraIcons.StarFilled else TesseraIcons.Star, if (favourite) stringResource(R.string.unfavourite) else stringResource(R.string.favourite)) {
                     station?.let { actions.setFavourite(it, !favourite) }
                 }
             } else {
-                TesseraAppBarButton(TesseraIcons.Shuffle, if (now.shuffle) "shuffle on" else "shuffle off") { player.setShuffle(!now.shuffle) }
+                TesseraAppBarButton(TesseraIcons.Shuffle, if (now.shuffle) stringResource(R.string.shuffle_on) else stringResource(R.string.shuffle_off)) { player.setShuffle(!now.shuffle) }
                 TesseraAppBarButton(
                     if (now.repeat == Repeat.One) TesseraIcons.RepeatOne else TesseraIcons.Repeat,
-                    when (now.repeat) { Repeat.Off -> "repeat off"; Repeat.All -> "repeat all"; Repeat.One -> "repeat one" },
+                    when (now.repeat) { Repeat.Off -> stringResource(R.string.repeat_off); Repeat.All -> stringResource(R.string.repeat_all); Repeat.One -> stringResource(R.string.repeat_one) },
                 ) {
                     player.setRepeat(when (now.repeat) { Repeat.Off -> Repeat.All; Repeat.All -> Repeat.One; Repeat.One -> Repeat.Off })
                 }
@@ -688,27 +693,26 @@ private fun RoundButton(icon: Int, label: String, size: Dp, enabled: Boolean = t
 @Composable
 private fun SettingsPage(actions: MusicActions) {
     var folders by remember { mutableStateOf(actions.folders()) }
-    TesseraPage(appTitle = APP_TITLE, title = "settings") {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.settings)) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "intro") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text("music folders", fontFamily = TesseraFontFamily, fontSize = 22.sp, color = TesseraTheme.colors.textPrimary)
+                    Text(stringResource(R.string.music_folders), fontFamily = TesseraFontFamily, fontSize = 22.sp, color = TesseraTheme.colors.textPrimary)
                     Text(
-                        text = "Music plays songs from the folders turned on here. Voice notes, recordings and app " +
-                            "sounds start turned off, and anything shorter than 30 seconds is left out.",
+                        text = stringResource(R.string.folders_intro),
                         fontFamily = TesseraFontFamily, fontSize = 15.sp, color = TesseraTheme.colors.textSecondary,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                     )
                 }
             }
-            if (folders.isEmpty()) item(key = "none") { Note("No folders with music yet.") }
+            if (folders.isEmpty()) item(key = "none") { Note(stringResource(R.string.no_folders)) }
             items(folders, key = { "d_${it.first}" }) { (folder, on) ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = folder.trimEnd('/').ifEmpty { "phone storage" },
+                        text = folder.trimEnd('/').ifEmpty { stringResource(R.string.phone_storage) },
                         fontFamily = TesseraFontFamily, fontSize = 18.sp,
                         color = if (on) TesseraTheme.colors.textPrimary else TesseraTheme.colors.textTertiary,
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
@@ -723,8 +727,8 @@ private fun SettingsPage(actions: MusicActions) {
 @Composable
 private fun AskAccess(onAsk: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Note("Music plays the songs on your phone. Android asks you first.")
-        TesseraButton("allow access", onAsk, Modifier.padding(horizontal = 16.dp))
+        Note(stringResource(R.string.ask_access))
+        TesseraButton(stringResource(R.string.allow_access), onAsk, Modifier.padding(horizontal = 16.dp))
     }
 }
 

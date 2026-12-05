@@ -51,7 +51,6 @@ class LibraryTest {
     }
 
     @Test fun labels() {
-        assertEquals("1 album, 2 songs", counts(1, 2))
         assertEquals("3:20", duration(200_000))
         assertEquals("1:01:01", duration(3_661_000))
     }

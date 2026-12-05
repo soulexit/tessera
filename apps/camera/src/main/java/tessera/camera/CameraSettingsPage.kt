@@ -1,5 +1,6 @@
 package tessera.camera
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,28 +45,28 @@ fun CameraSettingsPage(
     TesseraTheme {
         when (picking) {
             Picking.Aspect -> TesseraListPickerPage(
-                APP_TITLE, "photo aspect ratio",
+                stringResource(R.string.app_title), stringResource(R.string.photo_aspect_ratio),
                 AspectRatio.entries.map { TesseraOption(it.label, it) }, values.aspect,
             ) { onChange(values.copy(aspect = it)); picking = null }
             Picking.Grid -> TesseraListPickerPage(
-                APP_TITLE, "framing grid",
-                GridLines.entries.map { TesseraOption(it.label, it) }, values.grid,
+                stringResource(R.string.app_title), stringResource(R.string.framing_grid),
+                GridLines.entries.map { TesseraOption(stringResource(it.label), it) }, values.grid,
             ) { onChange(values.copy(grid = it)); picking = null }
             Picking.Video -> TesseraListPickerPage(
-                APP_TITLE, "video quality",
+                stringResource(R.string.app_title), stringResource(R.string.video_quality),
                 videoQualities.map { TesseraOption(it.label, it) }, values.video,
             ) { onChange(values.copy(video = it)); picking = null }
-            null -> TesseraPage(appTitle = APP_TITLE, title = "settings") {
+            null -> TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.settings)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                    Label("photo aspect ratio")
+                    Label(stringResource(R.string.photo_aspect_ratio))
                     TesseraPickerField(values.aspect.label, { picking = Picking.Aspect })
-                    Label("framing grid")
-                    TesseraPickerField(values.grid.label, { picking = Picking.Grid })
-                    Label("video quality")
+                    Label(stringResource(R.string.framing_grid))
+                    TesseraPickerField(stringResource(values.grid.label), { picking = Picking.Grid })
+                    Label(stringResource(R.string.video_quality))
                     TesseraPickerField(values.video.label, { picking = Picking.Video })
-                    Switch("pro controls", values.proControls) { onChange(values.copy(proControls = it)) }
-                    Switch("capture on screen tap", values.tapToShoot) { onChange(values.copy(tapToShoot = it)) }
-                    Switch("volume keys take photos", values.volumeKeys) { onChange(values.copy(volumeKeys = it)) }
+                    Switch(stringResource(R.string.pro_controls), values.proControls) { onChange(values.copy(proControls = it)) }
+                    Switch(stringResource(R.string.capture_on_tap), values.tapToShoot) { onChange(values.copy(tapToShoot = it)) }
+                    Switch(stringResource(R.string.volume_keys), values.volumeKeys) { onChange(values.copy(volumeKeys = it)) }
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -94,7 +95,7 @@ private fun Switch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = if (checked) "on" else "off",
+            text = if (checked) stringResource(R.string.on) else stringResource(R.string.off),
             fontFamily = TesseraFontFamily,
             fontWeight = FontWeight.Light,
             fontSize = 24.sp,

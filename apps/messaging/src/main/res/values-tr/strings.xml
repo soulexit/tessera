@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">MESAJLAŞMA</string>
+    <string name="app_name">Mesajlaşma</string>
+    <string name="send_failed">Mesaj gönderilemedi</string>
+    <string name="new_message">yeni mesaj</string>
+    <string name="unknown">bilinmeyen</string>
+    <string name="send">gönder</string>
+    <string name="to">kime</string>
+    <string name="allow_access">mesajlara erişime izin verin</string>
+    <string name="cant_reply">Bu gönderene yanıt veremezsiniz.</string>
+    <string name="not_sent">gönderilmedi</string>
+    <string name="sending">gönderiliyor…</string>
+    <string name="threads">konuşmalar</string>
+    <string name="new_item">yeni</string>
+    <string name="settings">ayarlar</string>
+    <string name="no_messages">mesaj yok</string>
+    <string name="n_messages">%d mesaj</string>
+    <string name="phones_default">telefonun varsayılanı</string>
+    <string name="send_from">mesajları şuradan gönder</string>
+    <string name="sms_app">SMS uygulaması</string>
+    <string name="is_sms_app">Mesajlaşma, SMS uygulamanız.</string>
+    <string name="not_sms_app">Mesajları telefonunuzun kendi mesajlaşma uygulaması alır; Mesajlaşma onları gösterir ve sizinkileri gönderir. SMS uygulamasını Android varsayılan uygulamalar ayarlarında seçer.</string>
+    <string name="default_apps">varsayılan uygulamalar</string>
+    <string name="enter_sends">enter tuşu gönderir</string>
+    <string name="char_count">karakter sayısı</string>
+    <string name="blocked_numbers">engellenen numaralar</string>
+    <string name="blocked_note">Android, aramalar ve mesajlar için tek bir engellenen numaralar listesi tutar.</string>
+    <string name="not_offered">Bu telefon bunu sunmuyor</string>
+    <string name="on">açık</string>
+    <string name="off">kapalı</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hesap Makinesi</string>
+    <string name="plus">artı</string>
+    <string name="minus">eksi</string>
+    <string name="times">çarpı</string>
+    <string name="divided_by">bölü</string>
+    <string name="clear">temizle</string>
+    <string name="backspace">geri sil</string>
+    <string name="percent">yüzde</string>
+    <string name="change_sign">işaret değiştir</string>
+    <string name="decimal_point">ondalık ayırıcı</string>
+    <string name="equals">eşittir</string>
+    <string name="divide_by_zero">sıfıra bölünemez</string>
+</resources>

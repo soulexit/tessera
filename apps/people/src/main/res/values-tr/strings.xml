@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">KİŞİLER</string>
+    <string name="app_name">Kişiler</string>
+    <string name="import_unreadable">Bu dosya okunamadı.</string>
+    <string name="import_none">Bu dosyada kişi yoktu.</string>
+    <string name="import_added">%d kişi eklendi. </string>
+    <string name="import_skipped">%d kişi zaten kişilerinizdeydi ya da adı yoktu.</string>
+    <string name="sort_by">listeyi sırala</string>
+    <string name="first_name">ad</string>
+    <string name="last_name">soyad</string>
+    <string name="people">kişiler</string>
+    <string name="sec_all">tümü</string>
+    <string name="sec_favourites">sık kullanılanlar</string>
+    <string name="sec_recent">son</string>
+    <string name="new_item">yeni</string>
+    <string name="import_label">içe aktar</string>
+    <string name="settings">ayarlar</string>
+    <string name="allow_contacts">kişilere erişime izin verin</string>
+    <string name="no_contacts">kişi yok</string>
+    <string name="recent_hint">aradığınız kişiler burada görünür</string>
+    <string name="recent_allow">son kişileri görmek için arama geçmişine izin verin</string>
+    <string name="import_contacts">kişileri içe aktar</string>
+    <string name="ok">tamam</string>
+    <string name="fav_hint">buraya eklemek için birini açıp sık kullanılanlara ekle\'ye dokunun</string>
+    <string name="not_found">bulunamadı</string>
+    <string name="unfavourite">sık kullanılanlardan çıkar</string>
+    <string name="favourite">sık kullanılanlara ekle</string>
+    <string name="edit">düzenle</string>
+    <string name="no_editor">Kişi düzenleyici bulunamadı</string>
+    <string name="gone">bu kişi artık yok</string>
+    <string name="call_label">%s ara</string>
+    <string name="text">mesaj gönder</string>
+    <string name="no_messaging">Mesajlaşma uygulaması bulunamadı</string>
+    <string name="whatsapp">whatsapp</string>
+    <string name="no_whatsapp">WhatsApp yüklü değil</string>
+    <string name="nothing">telefon numarası ya da e-posta yok</string>
+</resources>

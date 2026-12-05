@@ -38,4 +38,11 @@ class MessagingRenders {
         assertEquals("5/160", smsLength("hello"))
         assertEquals("161/306 · 2 messages", smsLength("a".repeat(161)))
     }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        store.write(MessagingSettings.Values(simId = 2, enterSends = true))
+        tessera.render("tr-messaging-settings") { MessagingSettingsPage(store, onClose = {}, sims = { sims }) }
+    }
 }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import androidx.annotation.StringRes
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -186,27 +187,27 @@ private fun CameraApp(ui: CameraUi, prefs: CameraPrefs, onShutterKey: (((() -> U
                     activity.setResult(Activity.RESULT_OK, result)
                     activity.finish()
                 },
-                onFailed = { toast(context, "Couldn't take the photo") },
+                onFailed = { toast(context, R.string.photo_failed) },
             )
         } else {
-            controller.takePhoto(::saved) { toast(context, "Couldn't save the photo") }
+            controller.takePhoto(::saved) { toast(context, R.string.photo_save_failed) }
         }
     }
 
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        controller.startRecording(::saved) { toast(context, "Couldn't save the video") }
+        controller.startRecording(::saved) { toast(context, R.string.video_save_failed) }
     }
 
     fun toggleVideo() {
         ui.dial = null
         when {
             controller.isRecording -> controller.stopRecording()
-            !controller.canRecord -> toast(context, "This camera can't record video here")
+            !controller.canRecord -> toast(context, R.string.no_video_here)
             !allowed(Manifest.permission.RECORD_AUDIO) && !prefs.askedMic() -> {
                 prefs.setAskedMic()
                 askMic.launch(Manifest.permission.RECORD_AUDIO)
             }
-            else -> controller.startRecording(::saved) { toast(context, "Couldn't save the video") }
+            else -> controller.startRecording(::saved) { toast(context, R.string.video_save_failed) }
         }
     }
 
@@ -292,8 +293,8 @@ private fun play(context: Context, capture: Capture) {
     try {
         context.startActivity(view)
     } catch (e: ActivityNotFoundException) {
-        toast(context, "No app on this phone plays it")
+        toast(context, R.string.no_player)
     }
 }
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+private fun toast(context: Context, @StringRes text: Int) = Toast.makeText(context, context.getString(text), Toast.LENGTH_SHORT).show()

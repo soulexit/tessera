@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">PEOPLE</string>
+    <string name="app_name">People</string>
+    <string name="import_unreadable">This file couldn\'t be read.</string>
+    <string name="import_none">There were no contacts in this file.</string>
+    <string name="import_added">Added %d. </string>
+    <string name="import_skipped">%d were already in your contacts or had no name.</string>
+    <string name="sort_by">sort list by</string>
+    <string name="first_name">first name</string>
+    <string name="last_name">last name</string>
+    <string name="people">people</string>
+    <string name="sec_all">all</string>
+    <string name="sec_favourites">favourites</string>
+    <string name="sec_recent">recent</string>
+    <string name="new_item">new</string>
+    <string name="import_label">import</string>
+    <string name="settings">settings</string>
+    <string name="allow_contacts">allow contacts access</string>
+    <string name="no_contacts">no contacts</string>
+    <string name="recent_hint">people you call show up here</string>
+    <string name="recent_allow">allow call history to see recent people</string>
+    <string name="import_contacts">import contacts</string>
+    <string name="ok">ok</string>
+    <string name="fav_hint">open someone and tap favourite to add them here</string>
+    <string name="not_found">not found</string>
+    <string name="unfavourite">unfavourite</string>
+    <string name="favourite">favourite</string>
+    <string name="edit">edit</string>
+    <string name="no_editor">No contact editor found</string>
+    <string name="gone">this contact no longer exists</string>
+    <string name="call_label">call %s</string>
+    <string name="text">text</string>
+    <string name="no_messaging">No messaging app found</string>
+    <string name="whatsapp">whatsapp</string>
+    <string name="no_whatsapp">WhatsApp isn\'t installed</string>
+    <string name="nothing">no phone numbers or email</string>
+</resources>

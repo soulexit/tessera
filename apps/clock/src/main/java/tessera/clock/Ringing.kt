@@ -38,7 +38,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val ringing = when (kind) {
             AlarmScheduler.KIND_TIMER -> {
                 TimerStore(context).finished()
-                Ringing(kind, 0, "timer", LocalTime.now(), snoozeMinutes = null)
+                Ringing(kind, 0, context.tr(R.string.timer), LocalTime.now(), snoozeMinutes = null)
             }
             else -> {
                 val store = AlarmStore(context)
@@ -48,7 +48,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     val after = if (alarm.repeats) alarm else store.save(alarm.copy(enabled = false))
                     AlarmScheduler.schedule(context, after)
                 }
-                Ringing(kind, alarm.id, alarm.name.ifBlank { "alarm" }, alarm.time, alarm.snoozeMinutes)
+                Ringing(kind, alarm.id, alarm.name.ifBlank { context.tr(R.string.alarm) }, alarm.time, alarm.snoozeMinutes)
             }
         }
         RingService.start(context, ringing)
@@ -189,7 +189,7 @@ class RingService : Service() {
     private fun notification(ringing: Ringing): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL, tr(R.string.ch_alarms), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null) // the service plays the sound itself, looping
                 enableVibration(false)
             },
@@ -206,9 +206,9 @@ class RingService : Service() {
             .setFullScreenIntent(page, true)
             .setContentIntent(page)
         if (ringing.snoozeMinutes != null) {
-            builder.addAction(Notification.Action.Builder(null, "snooze", serviceIntent(this, ACTION_SNOOZE)).build())
+            builder.addAction(Notification.Action.Builder(null, tr(R.string.snooze), serviceIntent(this, ACTION_SNOOZE)).build())
         }
-        builder.addAction(Notification.Action.Builder(null, "dismiss", serviceIntent(this, ACTION_DISMISS)).build())
+        builder.addAction(Notification.Action.Builder(null, tr(R.string.dismiss), serviceIntent(this, ACTION_DISMISS)).build())
         return builder.build()
     }
 

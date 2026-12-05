@@ -1,16 +1,18 @@
 package tessera.camera
 
+import android.content.Context
+import androidx.annotation.StringRes
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Lumia Camera's pro controls, in the order its dials showed them. */
-enum class Pro(val label: String) {
-    WhiteBalance("WB"),
-    Focus("focus"),
-    Iso("ISO"),
-    Shutter("shutter"),
-    Exposure("EV"),
+enum class Pro(@StringRes val label: Int) {
+    WhiteBalance(R.string.pro_wb),
+    Focus(R.string.pro_focus),
+    Iso(R.string.pro_iso),
+    Shutter(R.string.pro_shutter),
+    Exposure(R.string.pro_ev),
 }
 
 /**
@@ -18,7 +20,10 @@ enum class Pro(val label: String) {
  * White balance: a Camera2 AWB mode. Focus: dioptres. ISO: sensitivity. Shutter: nanoseconds.
  * Exposure: the compensation index.
  */
-data class Step(val label: String, val value: Double?)
+data class Step(val label: String, val value: Double?, @StringRes val name: Int = 0) {
+    /** What the dial shows: [name] in the app's language when it has one. */
+    fun text(context: Context): String = if (name != 0) context.getString(name) else label
+}
 
 /** What the camera in use can do, read from its Camera2 characteristics. */
 data class CameraCaps(
@@ -48,11 +53,12 @@ data class CameraCaps(
 /** The pro dials for one camera, and their auto stop. */
 object ProDials {
     private val whiteBalances = listOf(
-        CameraCaps.AWB_INCANDESCENT to "incandescent",
-        CameraCaps.AWB_FLUORESCENT to "fluorescent",
-        CameraCaps.AWB_DAYLIGHT to "daylight",
-        CameraCaps.AWB_CLOUDY to "cloudy",
+        CameraCaps.AWB_INCANDESCENT to Step("incandescent", 0.0, R.string.wb_incandescent),
+        CameraCaps.AWB_FLUORESCENT to Step("fluorescent", 0.0, R.string.wb_fluorescent),
+        CameraCaps.AWB_DAYLIGHT to Step("daylight", 0.0, R.string.wb_daylight),
+        CameraCaps.AWB_CLOUDY to Step("cloudy", 0.0, R.string.wb_cloudy),
     )
+    private val AUTO = Step("auto", null, R.string.auto)
     private val distances = listOf(0.1, 0.15, 0.2, 0.3, 0.5, 1.0, 2.0, 5.0)
     private val isos = listOf(50, 100, 200, 400, 800, 1600, 3200, 6400)
     private const val SECOND = 1_000_000_000L
@@ -63,15 +69,15 @@ object ProDials {
     fun available(caps: CameraCaps): List<Pro> = Pro.entries.filter { steps(it, caps).size > 1 }
 
     fun steps(pro: Pro, caps: CameraCaps, locale: Locale = Locale.getDefault()): List<Step> = when (pro) {
-        Pro.WhiteBalance -> listOf(Step("auto", null)) +
-            whiteBalances.filter { it.first in caps.awbModes }.map { (mode, label) -> Step(label, mode.toDouble()) }
-        Pro.Focus -> if (!caps.manualSensor || caps.minFocusDiopters <= 0f) listOf(Step("auto", null)) else {
+        Pro.WhiteBalance -> listOf(AUTO) +
+            whiteBalances.filter { it.first in caps.awbModes }.map { (mode, step) -> step.copy(value = mode.toDouble()) }
+        Pro.Focus -> if (!caps.manualSensor || caps.minFocusDiopters <= 0f) listOf(AUTO) else {
             val near = distances.filter { 1 / it <= caps.minFocusDiopters + 1e-6 }
-            listOf(Step("auto", null)) + near.map { Step(distanceLabel(it, locale), 1 / it) } + Step("∞", 0.0)
+            listOf(AUTO) + near.map { Step(distanceLabel(it, locale), 1 / it) } + Step("∞", 0.0)
         }
-        Pro.Iso -> listOf(Step("auto", null)) + if (!caps.manualSensor || caps.iso == null) emptyList() else
+        Pro.Iso -> listOf(AUTO) + if (!caps.manualSensor || caps.iso == null) emptyList() else
             isos.filter { it in caps.iso }.map { Step(it.toString(), it.toDouble()) }
-        Pro.Shutter -> listOf(Step("auto", null)) + if (!caps.manualSensor || caps.exposureNs == null) emptyList() else
+        Pro.Shutter -> listOf(AUTO) + if (!caps.manualSensor || caps.exposureNs == null) emptyList() else
             shutters.filter { it in caps.exposureNs }.map { Step(shutterLabel(it), it.toDouble()) }
         Pro.Exposure -> caps.ev.filter { index ->
             // Thirds of a stop between -2 and +2, whatever step the camera uses.

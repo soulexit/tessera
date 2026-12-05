@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_clear">açık</string>
+    <string name="weather_partlycloudy">parçalı bulutlu</string>
+    <string name="weather_cloudy">bulutlu</string>
+    <string name="weather_fog">sisli</string>
+    <string name="weather_drizzle">çiseleme</string>
+    <string name="weather_rain">yağmurlu</string>
+    <string name="weather_heavyrain">sağanak</string>
+    <string name="weather_thunder">gök gürültülü</string>
+    <string name="weather_snow">karlı</string>
+    <string name="weather_sleet">karla karışık yağmur</string>
+    <string name="weather_sunny">güneşli</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">MESSAGING</string>
+    <string name="app_name">Messaging</string>
+    <string name="send_failed">Couldn\'t send the message</string>
+    <string name="new_message">new message</string>
+    <string name="unknown">unknown</string>
+    <string name="send">send</string>
+    <string name="to">to</string>
+    <string name="allow_access">allow messaging access</string>
+    <string name="cant_reply">You can\'t reply to this sender.</string>
+    <string name="not_sent">not sent</string>
+    <string name="sending">sending…</string>
+    <string name="threads">threads</string>
+    <string name="new_item">new</string>
+    <string name="settings">settings</string>
+    <string name="no_messages">no messages</string>
+    <string name="n_messages">%d messages</string>
+    <string name="phones_default">phone\'s default</string>
+    <string name="send_from">send texts from</string>
+    <string name="sms_app">SMS app</string>
+    <string name="is_sms_app">Messaging is your SMS app.</string>
+    <string name="not_sms_app">Your phone\'s own messaging app receives texts; Messaging shows them and sends yours. Android chooses the SMS app in its default apps settings.</string>
+    <string name="default_apps">default apps</string>
+    <string name="enter_sends">enter key sends</string>
+    <string name="char_count">character count</string>
+    <string name="blocked_numbers">blocked numbers</string>
+    <string name="blocked_note">Android keeps one list of blocked numbers for calls and texts.</string>
+    <string name="not_offered">This phone doesn\'t offer that</string>
+    <string name="on">on</string>
+    <string name="off">off</string>
+</resources>

@@ -1,5 +1,6 @@
 package tessera.calendar
 
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPivot
 import tessera.controls.rememberTesseraPivotState
 import tessera.controls.TesseraAppBarButton
@@ -96,7 +97,7 @@ private fun openTesseraSettings(context: Context) {
     if (intent != null) {
         context.startActivity(intent)
     } else {
-        android.widget.Toast.makeText(context, "Install Tessera Settings to change this", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, context.getString(R.string.install_settings), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -185,12 +186,12 @@ fun CalendarScreen() {
     val pivot = rememberTesseraPivotState(PIVOT_TITLES.size)
 
     TesseraPivot(
-        appTitle = "CALENDAR",
-        titles = PIVOT_TITLES,
+        appTitle = stringResource(R.string.app_title),
+        titles = listOf(stringResource(R.string.pg_today), stringResource(R.string.pg_calendar), stringResource(R.string.pg_settings)),
         state = pivot,
         // Shown on every page so the layout doesn't jump while swiping the pivot.
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Add, "new") {
+            TesseraAppBarButton(TesseraIcons.Add, stringResource(R.string.new_event)) {
                 addEvent(context, if (pivot.currentPage == PAGE_CALENDAR) selectedDate else today)
             }
         },
@@ -267,7 +268,7 @@ private fun TodayPage(
             events = events,
             hasPermission = hasPermission,
             use24Hour = use24Hour,
-            emptyText = "no events today",
+            emptyText = stringResource(R.string.no_events_today),
             onRequestPermission = onRequestPermission,
             onEventClick = onEventClick,
         )
@@ -301,7 +302,7 @@ private fun MonthPage(
         ) {
             Icon(
                 painter = painterResource(TesseraIcons.Back),
-                contentDescription = "Previous month",
+                contentDescription = stringResource(R.string.prev_month),
                 tint = TesseraTheme.colors.textSecondary,
                 modifier = Modifier
                     .size(16.dp)
@@ -316,7 +317,7 @@ private fun MonthPage(
             )
             Icon(
                 painter = painterResource(TesseraIcons.Back),
-                contentDescription = "Next month",
+                contentDescription = stringResource(R.string.next_month),
                 tint = TesseraTheme.colors.textSecondary,
                 modifier = Modifier
                     .size(16.dp)
@@ -372,7 +373,7 @@ private fun MonthPage(
             events = events[selectedDate].orEmpty(),
             hasPermission = hasPermission,
             use24Hour = use24Hour,
-            emptyText = "no events",
+            emptyText = stringResource(R.string.no_events),
             onRequestPermission = onRequestPermission,
             onEventClick = onEventClick,
         )
@@ -392,7 +393,7 @@ private fun ColumnScope.EventList(
     when {
         !hasPermission -> CenteredMessage {
             Text(
-                text = "allow calendar access",
+                text = stringResource(R.string.allow_access),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 18.sp,
@@ -462,14 +463,14 @@ private fun SettingsPage(
                     .padding(vertical = 12.dp),
             ) {
                 Text(
-                    text = "clock",
+                    text = stringResource(R.string.clock),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 18.sp,
                     color = TesseraTheme.colors.textPrimary,
                 )
                 Text(
-                    text = (if (use24Hour) "24-hour" else "12-hour") + " · change in Tessera Settings",
+                    text = stringResource(if (use24Hour) R.string.h24_note else R.string.h12_note),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 16.sp,
@@ -479,11 +480,11 @@ private fun SettingsPage(
             }
         }
         item {
-            SettingToggle("week starts on sunday", weekStartsSunday, onWeekStartsSundayChange)
+            SettingToggle(stringResource(R.string.week_sunday), weekStartsSunday, onWeekStartsSundayChange)
         }
         item {
             Text(
-                text = "calendars",
+                text = stringResource(R.string.calendars),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Light,
                 fontSize = 26.sp,
@@ -494,7 +495,7 @@ private fun SettingsPage(
         if (!hasPermission) {
             item {
                 Text(
-                    text = "allow calendar access",
+                    text = stringResource(R.string.allow_access),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 18.sp,
@@ -564,7 +565,7 @@ private fun SettingToggle(title: String, checked: Boolean, onCheckedChange: (Boo
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = if (checked) "On" else "Off",
+                text = stringResource(if (checked) R.string.on else R.string.off),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 16.sp,
@@ -653,7 +654,7 @@ private fun EventRow(event: CalendarEvent, accentColor: Color, use24Hour: Boolea
             horizontalAlignment = Alignment.End,
         ) {
             Text(
-                text = if (event.allDay) "all day" else formatEventTime(event.startTime, use24Hour),
+                text = if (event.allDay) stringResource(R.string.all_day) else formatEventTime(event.startTime, use24Hour),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
@@ -702,11 +703,12 @@ private fun EventRow(event: CalendarEvent, accentColor: Color, use24Hour: Boolea
     }
 }
 
+@Composable
 private fun formatDayHeader(date: LocalDate, today: LocalDate): String {
     return when (date) {
-        today -> "today"
-        today.plusDays(1) -> "tomorrow"
-        today.minusDays(1) -> "yesterday"
+        today -> stringResource(R.string.pg_today)
+        today.plusDays(1) -> stringResource(R.string.tomorrow)
+        today.minusDays(1) -> stringResource(R.string.yesterday)
         else -> {
             val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).lowercase()
             val monthName = date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase()

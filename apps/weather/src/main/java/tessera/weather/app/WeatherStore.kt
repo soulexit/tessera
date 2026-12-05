@@ -1,5 +1,6 @@
 package tessera.weather.app
 
+import tessera.core.TesseraLanguage
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -140,7 +141,7 @@ class WeatherStore(context: Context) {
             Geocoder(app, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1)
                 ?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea }
         }.getOrNull()
-        return Place(name ?: "here", location.latitude, location.longitude, current = true)
+        return Place(name ?: TesseraLanguage.string(app, R.string.here), location.latitude, location.longitude, current = true)
     }
 
     @Suppress("MissingPermission") // checked in canUseLocation

@@ -1,5 +1,7 @@
 package tessera.calendar
 
+import android.content.Context
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraMessageBox
 import tessera.controls.TesseraAppBarButton
@@ -73,25 +75,27 @@ class EventDetailsActivity : ComponentActivity() {
     }
 }
 
-private fun reminderLabel(minutes: Int): String = when {
-    minutes == 0 -> "at start"
-    minutes % (24 * 60) == 0 -> (minutes / (24 * 60)).let { if (it == 1) "1 day before" else "$it days before" }
-    minutes % 60 == 0 -> (minutes / 60).let { if (it == 1) "1 hour before" else "$it hours before" }
-    else -> "$minutes minutes before"
+private fun reminderLabel(context: Context, minutes: Int): String = when {
+    minutes == 0 -> context.getString(R.string.at_start)
+    minutes % (24 * 60) == 0 -> (minutes / (24 * 60)).let { if (it == 1) context.getString(R.string.day_before) else context.getString(R.string.days_before, it) }
+    minutes % 60 == 0 -> (minutes / 60).let { if (it == 1) context.getString(R.string.hour_before) else context.getString(R.string.hours_before, it) }
+    else -> context.getString(R.string.minutes_before, minutes)
 }
 
+@Composable
 private fun occursLabel(rrule: String?): String {
-    if (rrule == null) return "once"
+    if (rrule == null) return stringResource(R.string.once)
     val freq = rrule.split(';').firstOrNull { it.startsWith("FREQ=") }?.removePrefix("FREQ=")
     return when (freq) {
-        "DAILY" -> "every day"
-        "WEEKLY" -> "every week"
-        "MONTHLY" -> "every month"
-        "YEARLY" -> "every year"
-        else -> "repeats"
+        "DAILY" -> stringResource(R.string.every_day)
+        "WEEKLY" -> stringResource(R.string.every_week)
+        "MONTHLY" -> stringResource(R.string.every_month)
+        "YEARLY" -> stringResource(R.string.every_year)
+        else -> stringResource(R.string.repeats)
     }
 }
 
+@Composable
 private fun whenLines(details: EventDetails, beginMillis: Long, endMillis: Long, use24Hour: Boolean): Pair<String, String> {
     val zone = if (details.allDay) ZoneOffset.UTC else ZoneId.systemDefault()
     val begin = Instant.ofEpochMilli(beginMillis).atZone(zone)
@@ -100,7 +104,7 @@ private fun whenLines(details: EventDetails, beginMillis: Long, endMillis: Long,
     val second = if (details.allDay) {
         // All-day events end at the following midnight.
         val lastDay = if (end.toLocalTime() == LocalTime.MIDNIGHT) end.toLocalDate().minusDays(1) else end.toLocalDate()
-        if (lastDay.isAfter(begin.toLocalDate())) "all day, until ${formatLongDate(lastDay)}" else "all day"
+        if (lastDay.isAfter(begin.toLocalDate())) stringResource(R.string.all_day_until, formatLongDate(lastDay)) else stringResource(R.string.all_day)
     } else {
         val start = formatEventTime(begin.toLocalTime(), use24Hour)
         val finish = formatEventTime(end.toLocalTime(), use24Hour)
@@ -130,17 +134,17 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
 
     val event = details
     Box(modifier = Modifier.fillMaxSize()) {
-        TesseraPage(appTitle = "CALENDAR",
-            title = event?.title ?: if (loaded) "not found" else "",
+        TesseraPage(appTitle = stringResource(R.string.app_title),
+            title = event?.title ?: if (loaded) stringResource(R.string.not_found) else "",
             titleMaxLines = 3,
             appBar = {
-                TesseraAppBarButton(TesseraIcons.Edit, "edit", enabled = event != null) {
+                TesseraAppBarButton(TesseraIcons.Edit, stringResource(R.string.edit), enabled = event != null) {
                     context.startActivity(
                         Intent(context, NewEventActivity::class.java)
                             .putExtra(NewEventActivity.EXTRA_EVENT_ID, eventId),
                     )
                 }
-                TesseraAppBarButton(TesseraIcons.Delete, "delete", enabled = event != null) { confirmDelete = true }
+                TesseraAppBarButton(TesseraIcons.Delete, stringResource(R.string.delete), enabled = event != null) { confirmDelete = true }
             },
         ) {
             Column(
@@ -151,7 +155,7 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
                     .padding(horizontal = 16.dp),
             ) {
                 if (event == null) {
-                    if (loaded) DetailText("this appointment no longer exists")
+                    if (loaded) DetailText(stringResource(R.string.gone))
                     return@Column
                 }
                 // One-off events use their stored times, which stay current after an edit;
@@ -162,16 +166,16 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
                     beginMillis to endMillis
                 }
                 val (dateLine, timeLine) = whenLines(event, begin, end, use24Hour)
-                DetailLabel("when")
+                DetailLabel(stringResource(R.string.when_label))
                 DetailText(dateLine)
                 DetailText(timeLine, secondary = true)
 
                 if (event.location != null) {
-                    DetailLabel("location")
+                    DetailLabel(stringResource(R.string.location))
                     DetailText(event.location)
                 }
 
-                DetailLabel("calendar")
+                DetailLabel(stringResource(R.string.calendar))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -182,17 +186,17 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
                     DetailText(event.calendarName)
                 }
 
-                DetailLabel("reminder")
+                DetailLabel(stringResource(R.string.reminder))
                 DetailText(
-                    if (event.reminderMinutes.isEmpty()) "none"
-                    else event.reminderMinutes.joinToString(", ") { reminderLabel(it) },
+                    if (event.reminderMinutes.isEmpty()) stringResource(R.string.none)
+                    else event.reminderMinutes.joinToString(", ") { reminderLabel(context, it) },
                 )
 
-                DetailLabel("occurs")
+                DetailLabel(stringResource(R.string.occurs))
                 DetailText(occursLabel(event.rrule))
 
                 if (event.description != null) {
-                    DetailLabel("notes")
+                    DetailLabel(stringResource(R.string.notes))
                     DetailText(event.description)
                 }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -201,13 +205,13 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
 
         if (confirmDelete && event != null) {
             TesseraMessageBox(
-                title = "delete appointment?",
+                title = stringResource(R.string.delete_q),
                 message = if (event.rrule != null) {
-                    "This appointment repeats. All occurrences will be deleted."
+                    stringResource(R.string.repeats_deleted)
                 } else {
-                    "\"${event.title}\" will be deleted."
+                    stringResource(R.string.will_be_deleted, event.title)
                 },
-                confirmLabel = "delete",
+                confirmLabel = stringResource(R.string.delete),
                 onConfirm = {
                     confirmDelete = false
                     scope.launch {
@@ -215,7 +219,7 @@ private fun EventDetailsScreen(eventId: Long, beginMillis: Long, endMillis: Long
                         if (deleted) {
                             onClose()
                         } else {
-                            Toast.makeText(context, "Couldn't delete the appointment", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.couldnt_delete), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },

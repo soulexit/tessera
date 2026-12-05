@@ -30,14 +30,14 @@ object TimerNotification {
             return
         }
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Timer", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+            NotificationChannel(CHANNEL, context.tr(R.string.ch_timer), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
         )
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, ClockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(TesseraIcons.Alarm)
-            .setContentTitle("timer")
+            .setContentTitle(context.tr(R.string.timer))
             .setCategory(Notification.CATEGORY_STOPWATCH)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -46,13 +46,13 @@ object TimerNotification {
             // Android counts it down itself, so nothing has to run to keep it current.
             builder.setWhen(endsAt).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
                 // Also said in words, for shells (like Tessera's action center) that show no countdown.
-                .setContentText("ends at ${timeText(context, java.time.Instant.ofEpochMilli(endsAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime(), tessera.core.TesseraSettings.read(context).use24Hour(context))}")
-                .addAction(action(context, ACTION_PAUSE, "pause"))
+                .setContentText(context.tr(R.string.ends_at, timeText(context, java.time.Instant.ofEpochMilli(endsAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime(), tessera.core.TesseraSettings.read(context).use24Hour(context))))
+                .addAction(action(context, ACTION_PAUSE, context.tr(R.string.pause)))
         } else {
-            builder.setShowWhen(false).setContentText("paused · ${durationText(pausedLeft ?: 0)}")
-                .addAction(action(context, ACTION_RESUME, "resume"))
+            builder.setShowWhen(false).setContentText(context.tr(R.string.paused_left, durationText(pausedLeft ?: 0)))
+                .addAction(action(context, ACTION_RESUME, context.tr(R.string.resume)))
         }
-        builder.addAction(action(context, ACTION_RESET, "reset"))
+        builder.addAction(action(context, ACTION_RESET, context.tr(R.string.reset)))
         runCatching { manager.notify(ID, builder.build()) }
     }
 

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">MÜZİK</string>
+    <string name="app_name">Müzik</string>
+    <string name="radio_title"> · RADYO</string>
+    <string name="artists">sanatçılar</string>
+    <string name="albums">albümler</string>
+    <string name="songs">şarkılar</string>
+    <string name="radio">radyo</string>
+    <string name="shuffle_all">tümünü karıştır</string>
+    <string name="settings">ayarlar</string>
+    <string name="no_music">Bu telefonda henüz müzik yok. Kopyaladığınız şarkılar burada görünür.</string>
+    <string name="album_1">1 albüm</string>
+    <string name="albums_n">%d albüm</string>
+    <string name="song_1">1 şarkı</string>
+    <string name="songs_n">%d şarkı</string>
+    <string name="play">çal</string>
+    <string name="shuffle">karıştır</string>
+    <string name="pause">duraklat</string>
+    <string name="search_stations">istasyon ara</string>
+    <string name="searching">aranıyor…</string>
+    <string name="no_stations">Bu adla istasyon yok.</string>
+    <string name="no_directory">İstasyon dizinine ulaşılamadı. Bağlantıyı kontrol edin.</string>
+    <string name="try_again">tekrar dene</string>
+    <string name="favourites">favoriler</string>
+    <string name="near_you">yakınınızda</string>
+    <string name="popular_in">%s popüler</string>
+    <string name="popular_worldwide">dünyada popüler</string>
+    <string name="finding_stations">istasyonlar bulunuyor…</string>
+    <string name="credit">İstasyonlar, ücretsiz bir topluluk dizini olan Radio Browser\'dan.</string>
+    <string name="live">canlı</string>
+    <string name="previous">önceki</string>
+    <string name="next">sonraki</string>
+    <string name="unfavourite">favorilerden çıkar</string>
+    <string name="favourite">favorilere ekle</string>
+    <string name="shuffle_on">karıştırma açık</string>
+    <string name="shuffle_off">karıştırma kapalı</string>
+    <string name="repeat_off">tekrar kapalı</string>
+    <string name="repeat_all">tümünü tekrarla</string>
+    <string name="repeat_one">birini tekrarla</string>
+    <string name="music_folders">müzik klasörleri</string>
+    <string name="folders_intro">Müzik, burada açık olan klasörlerdeki şarkıları çalar. Sesli notlar, kayıtlar ve uygulama sesleri kapalı başlar; 30 saniyeden kısa olanlar dışarıda bırakılır.</string>
+    <string name="no_folders">Henüz müzik içeren klasör yok.</string>
+    <string name="phone_storage">telefon belleği</string>
+    <string name="ask_access">Müzik, telefonunuzdaki şarkıları çalar. Android önce size sorar.</string>
+    <string name="allow_access">erişime izin ver</string>
+</resources>

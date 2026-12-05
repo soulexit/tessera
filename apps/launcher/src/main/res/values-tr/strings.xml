@@ -72,4 +72,5 @@
     <string name="alarm_at">alarm %s</string>
     <string name="alarm_day_at">alarm %1$s %2$s</string>
     <string name="next_alarm">sonraki alarm\n%1$s %2$s</string>
+    <string name="rain_chance">%%%d yağmur</string>
 </resources>

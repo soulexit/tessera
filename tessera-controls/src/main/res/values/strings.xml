@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_cancel">cancel</string>
+    <string name="tessera_done">done</string>
+    <string name="tessera_choose_date">choose date</string>
+    <string name="tessera_choose_time">choose time</string>
+    <string name="tessera_am">am</string>
+    <string name="tessera_pm">pm</string>
+    <string name="tessera_hide_labels">hide labels</string>
+    <string name="tessera_show_labels">show labels</string>
+    <string name="tessera_more">more</string>
+    <string name="tessera_stop">stop</string>
+    <string name="tessera_play">play</string>
+    <string name="tessera_save">save</string>
+</resources>

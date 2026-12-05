@@ -1,5 +1,6 @@
 package tessera.contacts
 
+import tessera.core.TesseraLanguage
 import android.Manifest
 import android.content.Context
 import android.provider.CallLog
@@ -22,7 +23,8 @@ data class CallEntry(
     val ids: List<Long> = listOf(id),
 ) {
     /** The contact's name, or the number (or "private number" when it was hidden). */
-    val title: String get() = contact?.name ?: number.ifBlank { "private number" }
+    fun title(context: Context): String =
+        contact?.name ?: number.ifBlank { TesseraLanguage.string(context, R.string.tessera_private_number) }
 }
 
 /** The phone's call log. Blocking calls: run them off the main thread. */

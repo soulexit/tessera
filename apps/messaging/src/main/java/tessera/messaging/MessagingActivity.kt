@@ -1,5 +1,6 @@
 package tessera.messaging
 
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraAppBarButton
 import android.content.Intent
@@ -104,20 +105,20 @@ private fun ThreadsScreen(openSettings: () -> Unit) {
     }
 
     TesseraPage(
-        title = "threads",
-        appTitle = "MESSAGING",
+        title = stringResource(R.string.threads),
+        appTitle = stringResource(R.string.app_title),
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Add, "new") {
+            TesseraAppBarButton(TesseraIcons.Add, stringResource(R.string.new_item)) {
                 context.startActivity(Intent(context, ConversationActivity::class.java))
             }
-            TesseraAppBarButton(TesseraIcons.Settings, "settings", onClick = openSettings)
+            TesseraAppBarButton(TesseraIcons.Settings, stringResource(R.string.settings), onClick = openSettings)
         },
     ) {
         val list = threads
         when {
-            !canRead -> CenteredText("allow messaging access", accent, Modifier.clickable { requestPermission() })
+            !canRead -> CenteredText(stringResource(R.string.allow_access), accent, Modifier.clickable { requestPermission() })
             list == null -> Spacer(modifier = Modifier.weight(1f))
-            list.isEmpty() -> CenteredText("no messages", TesseraTheme.colors.textTertiary)
+            list.isEmpty() -> CenteredText(stringResource(R.string.no_messages), TesseraTheme.colors.textTertiary)
             else -> LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -172,7 +173,7 @@ private fun ThreadRow(thread: SmsThread, accent: Color, use24Hour: Boolean, onCl
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                text = thread.name ?: thread.address.ifBlank { "unknown" },
+                text = thread.name ?: thread.address.ifBlank { stringResource(R.string.unknown) },
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Light,
                 fontSize = 26.sp,

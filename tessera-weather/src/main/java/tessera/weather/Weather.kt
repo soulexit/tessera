@@ -1,5 +1,8 @@
 package tessera.weather
 
+import android.content.Context
+import androidx.annotation.StringRes
+import tessera.core.TesseraLanguage
 import androidx.annotation.DrawableRes
 import java.time.Instant
 import java.time.LocalDate
@@ -9,21 +12,22 @@ import org.json.JSONObject
 import tessera.core.TesseraIcons
 
 /** What the sky is doing, as the scenes and icons show it. */
-enum class WeatherKind(val label: String) {
-    Clear("clear"),
-    PartlyCloudy("partly cloudy"),
-    Cloudy("cloudy"),
-    Fog("fog"),
-    Drizzle("drizzle"),
-    Rain("rain"),
-    HeavyRain("heavy rain"),
-    Thunder("thunderstorm"),
-    Snow("snow"),
-    Sleet("sleet"),
+enum class WeatherKind(@StringRes private val label: Int) {
+    Clear(R.string.weather_clear),
+    PartlyCloudy(R.string.weather_partlycloudy),
+    Cloudy(R.string.weather_cloudy),
+    Fog(R.string.weather_fog),
+    Drizzle(R.string.weather_drizzle),
+    Rain(R.string.weather_rain),
+    HeavyRain(R.string.weather_heavyrain),
+    Thunder(R.string.weather_thunder),
+    Snow(R.string.weather_snow),
+    Sleet(R.string.weather_sleet),
     ;
 
     /** "sunny" by day, "clear" at night. */
-    fun label(isDay: Boolean) = if (this == Clear && isDay) "sunny" else label
+    fun label(context: Context, isDay: Boolean): String =
+        TesseraLanguage.string(context, if (this == Clear && isDay) R.string.weather_sunny else label)
 
     @DrawableRes
     fun icon(isDay: Boolean): Int = when (this) {

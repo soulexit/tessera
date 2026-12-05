@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_clear">clear</string>
+    <string name="weather_partlycloudy">partly cloudy</string>
+    <string name="weather_cloudy">cloudy</string>
+    <string name="weather_fog">fog</string>
+    <string name="weather_drizzle">drizzle</string>
+    <string name="weather_rain">rain</string>
+    <string name="weather_heavyrain">heavy rain</string>
+    <string name="weather_thunder">thunderstorm</string>
+    <string name="weather_snow">snow</string>
+    <string name="weather_sleet">sleet</string>
+    <string name="weather_sunny">sunny</string>
+</resources>

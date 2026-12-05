@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_anim_flip">flip</string>
+    <string name="tessera_anim_peek">peek</string>
+    <string name="tessera_anim_none">none</string>
+    <string name="tessera_unpin">unpin</string>
+    <string name="tessera_resize">resize</string>
+    <string name="tessera_animation">animation</string>
+    <string name="tessera_background">background</string>
+</resources>

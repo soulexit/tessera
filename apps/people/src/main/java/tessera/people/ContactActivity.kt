@@ -1,5 +1,6 @@
 package tessera.people
 
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraAppBarButton
 import android.content.ActivityNotFoundException
@@ -111,13 +112,13 @@ private fun ContactScreen(contactId: Long) {
 
     val contact = details
     TesseraPage(
-        title = contact?.name ?: if (loaded) "not found" else "",
-        appTitle = "PEOPLE",
+        title = contact?.name ?: if (loaded) stringResource(R.string.not_found) else "",
+        appTitle = stringResource(R.string.app_title),
         titleMaxLines = 2,
         appBar = {
             TesseraAppBarButton(
                 if (contact?.starred == true) TesseraIcons.StarFilled else TesseraIcons.Star,
-                if (contact?.starred == true) "unfavourite" else "favourite",
+                if (contact?.starred == true) stringResource(R.string.unfavourite) else stringResource(R.string.favourite),
                 enabled = contact != null,
             ) {
                 if (Contacts.canWrite(context)) {
@@ -129,11 +130,11 @@ private fun ContactScreen(contactId: Long) {
                     writePermission.launch(android.Manifest.permission.WRITE_CONTACTS)
                 }
             }
-            TesseraAppBarButton(TesseraIcons.Edit, "edit", enabled = contact != null) {
+            TesseraAppBarButton(TesseraIcons.Edit, stringResource(R.string.edit), enabled = contact != null) {
                 startOrToast(
                     context,
                     Intent(Intent.ACTION_EDIT, Contacts.contactUri(contactId)),
-                    "No contact editor found",
+                    context.getString(R.string.no_editor),
                 )
             }
         },
@@ -146,7 +147,7 @@ private fun ContactScreen(contactId: Long) {
                 .padding(horizontal = 16.dp),
         ) {
             if (contact == null) {
-                if (loaded) ActionRow("this contact no longer exists", null) {}
+                if (loaded) ActionRow(stringResource(R.string.gone), null) {}
                 return@Column
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -154,7 +155,7 @@ private fun ContactScreen(contactId: Long) {
             Spacer(modifier = Modifier.height(12.dp))
 
             contact.phones.forEach { phone ->
-                ActionRow("call ${phone.label}", phone.value) {
+                ActionRow(stringResource(R.string.call_label, phone.label), phone.value) {
                     if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         call(context, phone.value, true)
                     } else {
@@ -165,21 +166,21 @@ private fun ContactScreen(contactId: Long) {
             }
             val textNumber = contact.phones.firstOrNull { it.label == "mobile" } ?: contact.phones.firstOrNull()
             if (textNumber != null) {
-                ActionRow("text", textNumber.value) {
+                ActionRow(stringResource(R.string.text), textNumber.value) {
                     // Standard "text this number" request: Tessera Messaging or any SMS app answers it.
                     startOrToast(
                         context,
                         Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(textNumber.value)}")),
-                        "No messaging app found",
+                        context.getString(R.string.no_messaging),
                     )
                 }
             }
             whatsApp?.let { number ->
-                ActionRow("whatsapp", "+$number") {
+                ActionRow(stringResource(R.string.whatsapp), "+$number") {
                     startOrToast(
                         context,
                         Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")).setPackage(Contacts.WHATSAPP),
-                        "WhatsApp isn't installed",
+                        context.getString(R.string.no_whatsapp),
                     )
                 }
             }
@@ -189,7 +190,7 @@ private fun ContactScreen(contactId: Long) {
                 }
             }
             if (contact.phones.isEmpty() && contact.emails.isEmpty()) {
-                ActionRow("no phone numbers or email", null) {}
+                ActionRow(stringResource(R.string.nothing), null) {}
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

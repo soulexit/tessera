@@ -1,5 +1,6 @@
 package tessera.phone
 
+import androidx.compose.ui.res.stringResource
 import android.app.KeyguardManager
 import android.os.Bundle
 import android.telecom.Call
@@ -105,7 +106,7 @@ private fun CallScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text(
                 text = when {
-                    ended -> "call ended"
+                    ended -> stringResource(R.string.call_ended)
                     else -> statusText(info)
                 },
                 fontFamily = TesseraFontFamily,
@@ -113,7 +114,7 @@ private fun CallScreen(onDone: () -> Unit) {
                 color = TesseraTheme.colors.accent,
             )
             Text(
-                text = info.title,
+                text = info.title(LocalContext.current),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Light,
                 fontSize = 40.sp,
@@ -140,7 +141,7 @@ private fun CallScreen(onDone: () -> Unit) {
                 else -> InCallControls(info, onKeypad = { showKeypad = true })
             }
             if (!info.incoming && !ended) {
-                WideButton("end call", TesseraIcons.CallEnd, Modifier.padding(vertical = 12.dp)) { Calls.end() }
+                WideButton(stringResource(R.string.end_call), TesseraIcons.CallEnd, Modifier.padding(vertical = 12.dp)) { Calls.end() }
             }
         }
         if (info.incoming && !ended) {
@@ -162,10 +163,10 @@ private fun statusText(info: CallInfo): String {
         }
     }
     return when (info.state) {
-        Call.STATE_RINGING -> "incoming call"
-        Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> "calling…"
-        Call.STATE_HOLDING -> "on hold"
-        Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> "call ended"
+        Call.STATE_RINGING -> stringResource(R.string.incoming_call)
+        Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> stringResource(R.string.calling)
+        Call.STATE_HOLDING -> stringResource(R.string.on_hold)
+        Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> stringResource(R.string.call_ended)
         else -> if (info.connectedAt > 0) "%d:%02d".format(seconds / 60, seconds % 60) else ""
     }
 }
@@ -180,9 +181,9 @@ private fun InCallControls(info: CallInfo, onKeypad: () -> Unit) {
     if (choosingRoute) {
         // Only the outputs that are connected now.
         val routes = buildList {
-            if (hasHeadset) add(CallAudioState.ROUTE_WIRED_HEADSET to "headset") else add(CallAudioState.ROUTE_EARPIECE to "phone")
-            add(CallAudioState.ROUTE_SPEAKER to "speaker")
-            if (hasBluetooth) add(CallAudioState.ROUTE_BLUETOOTH to "bluetooth")
+            if (hasHeadset) add(CallAudioState.ROUTE_WIRED_HEADSET to stringResource(R.string.headset)) else add(CallAudioState.ROUTE_EARPIECE to stringResource(R.string.route_phone))
+            add(CallAudioState.ROUTE_SPEAKER to stringResource(R.string.speaker))
+            if (hasBluetooth) add(CallAudioState.ROUTE_BLUETOOTH to stringResource(R.string.bluetooth))
         }
         Column {
             routes.forEach { (route, label) ->
@@ -204,11 +205,11 @@ private fun InCallControls(info: CallInfo, onKeypad: () -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CallButton(TesseraIcons.Mute, "mute", audio.muted, Modifier.weight(1f)) { Calls.setMuted(!audio.muted) }
+            CallButton(TesseraIcons.Mute, stringResource(R.string.mute), audio.muted, Modifier.weight(1f)) { Calls.setMuted(!audio.muted) }
             val routeLabel = when (audio.route) {
-                CallAudioState.ROUTE_BLUETOOTH -> "bluetooth"
-                CallAudioState.ROUTE_WIRED_HEADSET -> "headset"
-                else -> "speaker"
+                CallAudioState.ROUTE_BLUETOOTH -> stringResource(R.string.bluetooth)
+                CallAudioState.ROUTE_WIRED_HEADSET -> stringResource(R.string.headset)
+                else -> stringResource(R.string.speaker)
             }
             CallButton(
                 if (audio.route == CallAudioState.ROUTE_BLUETOOTH) TesseraIcons.Bluetooth else TesseraIcons.Speaker,
@@ -224,8 +225,8 @@ private fun InCallControls(info: CallInfo, onKeypad: () -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CallButton(TesseraIcons.Keypad, "keypad", false, Modifier.weight(1f), onClick = onKeypad)
-            CallButton(TesseraIcons.Pause, "hold", info.state == Call.STATE_HOLDING, Modifier.weight(1f)) { Calls.toggleHold() }
+            CallButton(TesseraIcons.Keypad, stringResource(R.string.keypad), false, Modifier.weight(1f), onClick = onKeypad)
+            CallButton(TesseraIcons.Pause, stringResource(R.string.hold), info.state == Call.STATE_HOLDING, Modifier.weight(1f)) { Calls.toggleHold() }
         }
     }
 }
@@ -280,10 +281,10 @@ private fun AnswerPanel(modifier: Modifier, onReplies: () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         if (open) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WideButton("answer", TesseraIcons.Phone) { Calls.answer() }
+                WideButton(stringResource(R.string.answer), TesseraIcons.Phone) { Calls.answer() }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CallButton(TesseraIcons.CallEnd, "ignore", false, Modifier.weight(1f)) { Calls.end() }
-                    CallButton(TesseraIcons.Chat, "text reply", false, Modifier.weight(1f), onClick = onReplies)
+                    CallButton(TesseraIcons.CallEnd, stringResource(R.string.ignore), false, Modifier.weight(1f)) { Calls.end() }
+                    CallButton(TesseraIcons.Chat, stringResource(R.string.text_reply), false, Modifier.weight(1f), onClick = onReplies)
                 }
             }
         } else {
@@ -302,7 +303,7 @@ private fun AnswerPanel(modifier: Modifier, onReplies: () -> Unit) {
                     .padding(vertical = 22.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("swipe up to answer", fontFamily = TesseraFontFamily, fontSize = 20.sp, color = colors.textPrimary)
+                Text(stringResource(R.string.swipe_answer), fontFamily = TesseraFontFamily, fontSize = 20.sp, color = colors.textPrimary)
             }
         }
     }
@@ -328,10 +329,10 @@ private fun QuickReplies(info: CallInfo, onClose: () -> Unit) {
             .background(colors.background)
             .padding(16.dp),
     ) {
-        Text("text reply", fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 40.sp, color = colors.textPrimary)
+        Text(stringResource(R.string.text_reply), fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 40.sp, color = colors.textPrimary)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(vertical = 8.dp)) {
             ChannelTab("sms", !useWhatsApp) { useWhatsApp = false }
-            if (waNumber != null) ChannelTab("whatsapp", useWhatsApp) { useWhatsApp = true }
+            if (waNumber != null) ChannelTab(stringResource(R.string.whatsapp), useWhatsApp) { useWhatsApp = true }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             replies.forEach { reply ->
@@ -350,7 +351,7 @@ private fun QuickReplies(info: CallInfo, onClose: () -> Unit) {
                                 openUnlocked(context) { context.startActivity(QuickReply.whatsAppIntent(wa, reply)) }
                             } else if (info.number.isNotBlank()) {
                                 val sent = QuickReply.sms(info.number, reply)
-                                Toast.makeText(context, if (sent) "Text sent" else "The text couldn't be sent", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(if (sent) R.string.text_sent else R.string.text_not_sent), Toast.LENGTH_SHORT).show()
                             }
                         }
                         .padding(vertical = 10.dp),
@@ -358,7 +359,7 @@ private fun QuickReplies(info: CallInfo, onClose: () -> Unit) {
             }
         }
         Text(
-            text = "cancel",
+            text = stringResource(R.string.cancel),
             fontFamily = TesseraFontFamily,
             fontSize = 20.sp,
             color = colors.accent,
@@ -403,7 +404,7 @@ private fun DtmfKeypad(onClose: () -> Unit) {
         Text(typed, fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 32.sp, color = TesseraTheme.colors.textPrimary, maxLines = 1)
         Keypad(onKey = { key -> typed += key; Calls.tone(key) })
         Text(
-            text = "hide keypad",
+            text = stringResource(R.string.hide_keypad),
             fontFamily = TesseraFontFamily,
             fontSize = 18.sp,
             color = TesseraTheme.colors.accent,

@@ -1,5 +1,6 @@
 package tessera.phone
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -124,9 +125,9 @@ internal fun placeCall(context: Context, number: String) {
     val uri = Uri.fromParts("tel", number, null)
     if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
         runCatching { context.getSystemService(TelecomManager::class.java).placeCall(uri, Bundle()) }
-            .onFailure { Toast.makeText(context, "The call couldn't be made", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, context.getString(R.string.call_failed), Toast.LENGTH_SHORT).show() }
     } else {
-        Toast.makeText(context, "Allow Phone to make calls first", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.allow_calls), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -201,23 +202,23 @@ private fun PhoneScreen(dialRequest: MutableStateFlow<String?>) {
 
     Box(Modifier.fillMaxSize()) {
         TesseraPivot(
-            appTitle = "PHONE",
-            titles = listOf("history", "favourites"),
+            appTitle = stringResource(R.string.app_title),
+            titles = listOf(stringResource(R.string.history), stringResource(R.string.favourites)),
             appBar = {
-                TesseraAppBarButton(TesseraIcons.Keypad, "keypad") { page = Page.Keypad }
-                TesseraAppBarButton(TesseraIcons.People, "people") {
+                TesseraAppBarButton(TesseraIcons.Keypad, stringResource(R.string.keypad)) { page = Page.Keypad }
+                TesseraAppBarButton(TesseraIcons.People, stringResource(R.string.people)) {
                     val people = context.packageManager.getLaunchIntentForPackage("tessera.people")
                         ?: Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
-                    startOrToast(context, people, "No contacts app found")
+                    startOrToast(context, people, context.getString(R.string.no_contacts_app))
                 }
-                TesseraAppBarButton(TesseraIcons.Settings, "settings") { page = Page.Settings }
+                TesseraAppBarButton(TesseraIcons.Settings, stringResource(R.string.settings)) { page = Page.Settings }
             },
         ) { index ->
             if (index == 0) {
                 Column(Modifier.fillMaxSize()) {
                     if (!isDefault) {
                         Text(
-                            text = "make Tessera your phone app",
+                            text = stringResource(R.string.make_phone_app),
                             fontFamily = TesseraFontFamily,
                             fontSize = 18.sp,
                             color = TesseraTheme.colors.accent,
@@ -250,8 +251,8 @@ private fun HistoryList(history: List<CallEntry>?, onMenu: (CallEntry) -> Unit) 
     val context = LocalContext.current
     when {
         history == null -> Unit
-        !CallHistory.canRead(context) -> Message("allow call history to see your calls")
-        history.isEmpty() -> Message("no calls yet")
+        !CallHistory.canRead(context) -> Message(stringResource(R.string.allow_history))
+        history.isEmpty() -> Message(stringResource(R.string.no_calls))
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(history, key = { it.id }) { entry ->
                 HistoryRow(entry, onClick = { placeCall(context, entry.number) }, onLongClick = { onMenu(entry) })
@@ -276,7 +277,7 @@ private fun HistoryRow(entry: CallEntry, onClick: () -> Unit, onLongClick: () ->
         ContactPhoto(entry.contact?.id, size = 52.dp)
         Column(Modifier.weight(1f)) {
             Text(
-                text = entry.title + if (entry.count > 1) " (${entry.count})" else "",
+                text = entry.title(LocalContext.current) + if (entry.count > 1) " (${entry.count})" else "",
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Light,
                 fontSize = 24.sp,
@@ -295,15 +296,17 @@ private fun HistoryRow(entry: CallEntry, onClick: () -> Unit, onLongClick: () ->
     }
 }
 
+@Composable
 private fun kindText(kind: CallKind) = when (kind) {
-    CallKind.Incoming -> "incoming"
-    CallKind.Outgoing -> "outgoing"
-    CallKind.Missed -> "missed"
-    CallKind.Declined -> "declined"
-    CallKind.Blocked -> "blocked"
+    CallKind.Incoming -> stringResource(R.string.k_incoming)
+    CallKind.Outgoing -> stringResource(R.string.k_outgoing)
+    CallKind.Missed -> stringResource(R.string.k_missed)
+    CallKind.Declined -> stringResource(R.string.k_declined)
+    CallKind.Blocked -> stringResource(R.string.k_blocked)
 }
 
 // Today: the time; this week: the day; earlier: the date.
+@Composable
 private fun whenText(millis: Long): String {
     val zone = ZoneId.systemDefault()
     val time = Instant.ofEpochMilli(millis).atZone(zone)
@@ -311,7 +314,7 @@ private fun whenText(millis: Long): String {
     val locale = Locale.getDefault()
     return when {
         time.toLocalDate() == today -> time.format(DateTimeFormatter.ofPattern("HH:mm"))
-        time.toLocalDate() == today.minusDays(1) -> "yesterday"
+        time.toLocalDate() == today.minusDays(1) -> stringResource(R.string.yesterday)
         time.toLocalDate().isAfter(today.minusDays(7)) -> time.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
         else -> time.format(DateTimeFormatter.ofPattern("d MMM", locale)).lowercase(locale)
     }
@@ -323,7 +326,7 @@ private fun SpeedDial(favourites: List<ContactSummary>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     if (favourites.isEmpty()) {
-        Message("your favourite people show up here. add them in People.")
+        Message(stringResource(R.string.fav_hint))
         return
     }
     LazyVerticalGrid(
@@ -339,7 +342,7 @@ private fun SpeedDial(favourites: List<ContactSummary>) {
                     scope.launch {
                         val details = withContext(Dispatchers.IO) { Contacts.loadDetails(context, person.id) }
                         val number = details?.phones?.firstOrNull { it.label == "mobile" } ?: details?.phones?.firstOrNull()
-                        if (number != null) placeCall(context, number.value) else Toast.makeText(context, "No number for ${person.name}", Toast.LENGTH_SHORT).show()
+                        if (number != null) placeCall(context, number.value) else Toast.makeText(context, context.getString(R.string.no_number_for, person.name), Toast.LENGTH_SHORT).show()
                     }
                 },
             ) {
@@ -370,12 +373,12 @@ private fun CallMenu(entry: CallEntry, canBlock: Boolean, onDismiss: () -> Unit,
 
     if (confirmBlock) {
         TesseraMessageBox(
-            title = "block ${entry.title}?",
-            message = "Calls and texts from this number won't reach you. You can unblock it in Phone settings.",
-            confirmLabel = "block",
+            title = stringResource(R.string.block_q, entry.title(context)),
+            message = stringResource(R.string.block_msg),
+            confirmLabel = stringResource(R.string.block),
             onConfirm = {
                 val done = BlockedNumbers.block(context, entry.number)
-                Toast.makeText(context, if (done) "Blocked" else "Couldn't block this number", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(if (done) R.string.blocked_toast else R.string.couldnt_block), Toast.LENGTH_SHORT).show()
                 confirmBlock = false
                 onDismiss()
             },
@@ -384,23 +387,24 @@ private fun CallMenu(entry: CallEntry, canBlock: Boolean, onDismiss: () -> Unit,
         return
     }
 
+    val blockLabel = stringResource(R.string.block_number)
     val actions = buildList<Pair<String, () -> Unit>> {
         if (entry.number.isNotBlank()) {
-            add("call" to { placeCall(context, entry.number) })
-            add("text" to { startOrToast(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(entry.number)}")), "No messaging app found") })
+            add(stringResource(R.string.call) to { placeCall(context, entry.number) })
+            add(stringResource(R.string.text) to { startOrToast(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(entry.number)}")), context.getString(R.string.no_messaging_app)) })
             if (entry.contact == null) {
-                add("save to people" to {
+                add(stringResource(R.string.save_to_people) to {
                     startOrToast(
                         context,
                         Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
                             .putExtra(ContactsContract.Intents.Insert.PHONE, entry.number),
-                        "No contacts app found",
+                        context.getString(R.string.no_contacts_app),
                     )
                 })
             }
-            if (canBlock) add("block number" to { confirmBlock = true })
+            if (canBlock) add(blockLabel to { confirmBlock = true })
         }
-        add("delete from history" to {
+        add(stringResource(R.string.delete_history) to {
             scope.launch {
                 withContext(Dispatchers.IO) { CallHistory.delete(context, entry.ids) }
                 onChanged()
@@ -422,7 +426,7 @@ private fun CallMenu(entry: CallEntry, canBlock: Boolean, onDismiss: () -> Unit,
                 .padding(vertical = 12.dp),
         ) {
             Text(
-                entry.title,
+                entry.title(LocalContext.current),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
@@ -440,7 +444,7 @@ private fun CallMenu(entry: CallEntry, canBlock: Boolean, onDismiss: () -> Unit,
                         .fillMaxWidth()
                         .clickable {
                             action()
-                            if (label != "block number") onDismiss()
+                            if (label != blockLabel) onDismiss()
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
@@ -456,7 +460,7 @@ private fun DialPage(number: String, onChange: (String) -> Unit) {
     val book by produceState<PhoneBook?>(null) { value = withContext(Dispatchers.IO) { PhoneBook.load(context) } }
     val matches = remember(book, number) { book?.match(number).orEmpty() }
     val colors = TesseraTheme.colors
-    TesseraPage(appTitle = "PHONE", title = "keypad") {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.keypad)) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -472,7 +476,7 @@ private fun DialPage(number: String, onChange: (String) -> Unit) {
                 if (number.isNotEmpty()) {
                     Icon(
                         painterResource(TesseraIcons.Backspace),
-                        contentDescription = "delete",
+                        contentDescription = stringResource(R.string.delete),
                         tint = colors.textPrimary,
                         modifier = Modifier
                             .size(48.dp)
@@ -514,7 +518,7 @@ private fun DialPage(number: String, onChange: (String) -> Unit) {
             ) {
                 Icon(painterResource(TesseraIcons.Phone), null, tint = colors.textOnAccent, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.size(10.dp))
-                Text("call", fontFamily = TesseraFontFamily, fontSize = 20.sp, color = colors.textOnAccent)
+                Text(stringResource(R.string.call), fontFamily = TesseraFontFamily, fontSize = 20.sp, color = colors.textOnAccent)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -534,32 +538,32 @@ private fun SettingsPage(isDefault: Boolean, onMakeDefault: () -> Unit) {
     var newReply by remember { mutableStateOf("") }
     val colors = TesseraTheme.colors
 
-    TesseraPage(appTitle = "PHONE", title = "settings") {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.settings)) {
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Label("phone app")
+            Label(stringResource(R.string.phone_app))
             if (isDefault) {
-                Body("Tessera is your phone app: calls ring and show here.")
+                Body(stringResource(R.string.is_phone_app))
             } else {
-                Body("Another app handles your calls. Make Tessera your phone app to answer and make calls on its screens, and to block numbers.")
+                Body(stringResource(R.string.other_phone_app))
                 Spacer(Modifier.height(8.dp))
-                TesseraButton("make it my phone app", onMakeDefault)
+                TesseraButton(stringResource(R.string.make_it), onMakeDefault)
             }
 
-            Label("blocked numbers")
+            Label(stringResource(R.string.blocked_numbers))
             if (!BlockedNumbers.canUse(context)) {
-                Body("Only your phone app can block numbers. Make Tessera your phone app first.")
+                Body(stringResource(R.string.only_phone_app))
             } else {
-                if (blocked.isEmpty()) Body("No blocked numbers. Hold a call in history to block its number.")
+                if (blocked.isEmpty()) Body(stringResource(R.string.no_blocked))
                 blocked.forEach { number ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Body(number, Modifier.weight(1f))
                         Text(
-                            "unblock",
+                            stringResource(R.string.unblock),
                             fontFamily = TesseraFontFamily,
                             fontSize = 16.sp,
                             color = colors.accent,
@@ -574,7 +578,7 @@ private fun SettingsPage(isDefault: Boolean, onMakeDefault: () -> Unit) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TesseraTextField(newBlocked, { newBlocked = it }, Modifier.weight(1f), keyboardType = KeyboardType.Phone)
-                    TesseraButton("block", {
+                    TesseraButton(stringResource(R.string.block), {
                         if (newBlocked.isNotBlank() && BlockedNumbers.block(context, newBlocked.trim())) {
                             newBlocked = ""
                             blocked = BlockedNumbers.list(context)
@@ -583,13 +587,13 @@ private fun SettingsPage(isDefault: Boolean, onMakeDefault: () -> Unit) {
                 }
             }
 
-            Label("quick replies")
-            Body("Sent when you decline a call with a text, by SMS, or by WhatsApp when the caller uses it.")
+            Label(stringResource(R.string.quick_replies))
+            Body(stringResource(R.string.replies_note))
             replies.forEach { reply ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Body(reply, Modifier.weight(1f))
                     Text(
-                        "remove",
+                        stringResource(R.string.remove),
                         fontFamily = TesseraFontFamily,
                         fontSize = 16.sp,
                         color = colors.accent,
@@ -604,7 +608,7 @@ private fun SettingsPage(isDefault: Boolean, onMakeDefault: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TesseraTextField(newReply, { newReply = it }, Modifier.weight(1f))
-                TesseraButton("add", {
+                TesseraButton(stringResource(R.string.add), {
                     if (newReply.isNotBlank()) {
                         replies = replies + newReply.trim()
                         PhonePrefs.setReplies(context, replies)
@@ -613,10 +617,9 @@ private fun SettingsPage(isDefault: Boolean, onMakeDefault: () -> Unit) {
                 })
             }
 
-            Label("call recording")
+            Label(stringResource(R.string.call_recording))
             Body(
-                "Android 10 and newer don't let apps other than the phone maker's record calls, so Tessera can't record them. " +
-                    "Your phone's own phone app may offer it.",
+                stringResource(R.string.recording_note),
             )
             Spacer(Modifier.height(24.dp))
         }

@@ -1,5 +1,6 @@
 package tessera.messaging
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -92,12 +93,12 @@ class MessagingSettings(context: Context) {
 }
 
 /** "45/160" and how many texts it goes out as, Windows Phone's counter under the reply box. */
-fun smsLength(text: String): String {
+fun smsLength(text: String, messages: (Int) -> String = { "$it messages" }): String {
     val (parts, used, left) = runCatching { SmsMessage.calculateLength(text, false).let { Triple(it[0], it[1], it[2]) } }
         .getOrElse { Triple((text.length + 152) / 153, text.length, 160 - text.length) }
     val per = if (parts <= 1) used + left else (used + left) / parts.coerceAtLeast(1)
     val count = "$used/${if (parts <= 1) per else per * parts}"
-    return if (parts > 1) "$count · $parts messages" else count
+    return if (parts > 1) "$count · ${messages(parts)}" else count
 }
 
 /** Messaging's settings page, opened from the threads' app bar. */
@@ -115,42 +116,40 @@ fun MessagingSettingsPage(store: MessagingSettings, onClose: () -> Unit, sims: (
     BackHandler { if (picking) picking = false else onClose() }
 
     if (picking) {
-        val options = listOf(TesseraOption<Int?>("phone's default", null)) + simList.map { TesseraOption<Int?>(it.label, it.id) }
-        TesseraListPickerPage(APP_TITLE, "send texts from", options, values.simId) {
+        val options = listOf(TesseraOption<Int?>(stringResource(R.string.phones_default), null)) + simList.map { TesseraOption<Int?>(it.label, it.id) }
+        TesseraListPickerPage(stringResource(R.string.app_title), stringResource(R.string.send_from), options, values.simId) {
             change(values.copy(simId = it))
             picking = false
         }
         return
     }
 
-    TesseraPage(appTitle = APP_TITLE, title = "settings") {
+    TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.settings)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Label("SMS app")
+            Label(stringResource(R.string.sms_app))
             Text(
-                text = if (MessagingSettings.isDefaultSmsApp(context)) "Messaging is your SMS app."
-                else "Your phone's own messaging app receives texts; Messaging shows them and sends yours. " +
-                    "Android chooses the SMS app in its default apps settings.",
+                text = stringResource(if (MessagingSettings.isDefaultSmsApp(context)) R.string.is_sms_app else R.string.not_sms_app),
                 fontFamily = TesseraFontFamily, fontSize = 16.sp, color = TesseraTheme.colors.textSecondary,
             )
-            Link("default apps") { open(context, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+            Link(stringResource(R.string.default_apps)) { open(context, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
 
-            Label("send texts from")
+            Label(stringResource(R.string.send_from))
             TesseraPickerField(
-                value = simList.firstOrNull { it.id == values.simId }?.label ?: "phone's default",
+                value = simList.firstOrNull { it.id == values.simId }?.label ?: stringResource(R.string.phones_default),
                 onClick = {
                     if (simList.isEmpty()) askPhone.launch(Manifest.permission.READ_PHONE_STATE) else picking = true
                 },
             )
 
-            Switch("enter key sends", values.enterSends) { change(values.copy(enterSends = it)) }
-            Switch("character count", values.characterCount) { change(values.copy(characterCount = it)) }
+            Switch(stringResource(R.string.enter_sends), values.enterSends) { change(values.copy(enterSends = it)) }
+            Switch(stringResource(R.string.char_count), values.characterCount) { change(values.copy(characterCount = it)) }
 
-            Label("blocked numbers")
+            Label(stringResource(R.string.blocked_numbers))
             Text(
-                text = "Android keeps one list of blocked numbers for calls and texts.",
+                text = stringResource(R.string.blocked_note),
                 fontFamily = TesseraFontFamily, fontSize = 16.sp, color = TesseraTheme.colors.textSecondary,
             )
-            Link("blocked numbers") {
+            Link(stringResource(R.string.blocked_numbers)) {
                 val telecom = context.getSystemService(TelecomManager::class.java)
                 telecom?.createManageBlockedNumbersIntent()?.let { open(context, it) }
             }
@@ -161,7 +160,7 @@ fun MessagingSettingsPage(store: MessagingSettings, onClose: () -> Unit, sims: (
 
 private fun open(context: Context, intent: Intent) {
     runCatching { context.startActivity(intent) }.onFailure {
-        Toast.makeText(context, "This phone doesn't offer that", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.not_offered), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -193,11 +192,10 @@ private fun Switch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
     Label(label)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
-            text = if (checked) "on" else "off",
+            text = if (checked) stringResource(R.string.on) else stringResource(R.string.off),
             fontFamily = TesseraFontFamily, fontWeight = FontWeight.Light, fontSize = 24.sp, color = TesseraTheme.colors.textPrimary,
         )
         TesseraToggleSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
-internal const val APP_TITLE = "MESSAGING"

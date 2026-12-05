@@ -1,5 +1,7 @@
 package tessera.files
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import android.graphics.ImageDecoder
 import androidx.compose.runtime.Composable
 import java.io.File
@@ -21,6 +23,7 @@ fun ImageViewer(
     onOpenWith: (File) -> Unit,
     onDetails: (File) -> Unit,
 ) {
+    val context = LocalContext.current
     TesseraPhotoViewer(
         count = images.size,
         start = start,
@@ -28,13 +31,13 @@ fun ImageViewer(
         title = { images[it].name },
         onClose = onClose,
         buttons = { index ->
-            TesseraAppBarButton(TesseraIcons.Share, "share") { onShare(images[index]) }
-            TesseraAppBarButton(TesseraIcons.Delete, "delete") { onDelete(images[index]) }
+            TesseraAppBarButton(TesseraIcons.Share, stringResource(R.string.share)) { onShare(images[index]) }
+            TesseraAppBarButton(TesseraIcons.Delete, stringResource(R.string.delete)) { onDelete(images[index]) }
         },
         menu = { index ->
             listOf(
-                TesseraMenuItem("open in another app") { onOpenWith(images[index]) },
-                TesseraMenuItem("details") { onDetails(images[index]) },
+                TesseraMenuItem(context.getString(R.string.open_in_app)) { onOpenWith(images[index]) },
+                TesseraMenuItem(context.getString(R.string.details)) { onDetails(images[index]) },
             )
         },
     ) { index ->

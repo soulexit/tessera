@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">GALLERY</string>
+    <string name="app_name">Gallery</string>
+    <string name="collection">collection</string>
+    <string name="albums">albums</string>
+    <string name="favourites">favourites</string>
+    <string name="no_favourites">Photos you mark as favourites show up here. Open one and tap the star.</string>
+    <string name="no_photos">No photos or videos yet. The ones you take or save show up here.</string>
+    <string name="partial_access">You\'ve shared only some photos with Gallery. Tap to choose more.</string>
+    <string name="no_albums">No albums yet.</string>
+    <string name="play">play</string>
+    <string name="share">share</string>
+    <string name="unfavourite">unfavourite</string>
+    <string name="favourite">favourite</string>
+    <string name="delete">delete</string>
+    <string name="use_start">use as start background</string>
+    <string name="use_lock">use as lock screen background</string>
+    <string name="details">details</string>
+    <string name="delete_video">delete video?</string>
+    <string name="delete_photo">delete photo?</string>
+    <string name="removed">It\'s removed from your phone.</string>
+    <string name="name">name</string>
+    <string name="taken">taken</string>
+    <string name="size">size</string>
+    <string name="length">length</string>
+    <string name="file_size">file size</string>
+    <string name="album">album</string>
+    <string name="folder">folder</string>
+    <string name="ask_access">Gallery shows the photos and videos on your phone. Android asks you first.</string>
+    <string name="allow_access">allow access</string>
+    <string name="delete_failed">Couldn\'t delete it</string>
+    <string name="no_player">No app on this phone plays it</string>
+    <string name="need_settings">Install Tessera Settings first</string>
+    <string name="settings_unreachable">Couldn\'t reach Tessera Settings. Reinstall Gallery after it.</string>
+</resources>

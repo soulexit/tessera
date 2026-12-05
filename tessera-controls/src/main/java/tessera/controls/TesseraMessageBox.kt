@@ -1,5 +1,6 @@
 package tessera.controls
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +40,7 @@ fun TesseraMessageBox(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
-    cancelLabel: String = "cancel",
+    cancelLabel: String = stringResource(R.string.tessera_cancel),
 ) {
     BackHandler { onCancel() }
     Box(

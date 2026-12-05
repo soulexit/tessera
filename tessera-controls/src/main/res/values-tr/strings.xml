@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_cancel">iptal</string>
+    <string name="tessera_done">bitti</string>
+    <string name="tessera_choose_date">tarih seçin</string>
+    <string name="tessera_choose_time">saat seçin</string>
+    <string name="tessera_am">öö</string>
+    <string name="tessera_pm">ös</string>
+    <string name="tessera_hide_labels">etiketleri gizle</string>
+    <string name="tessera_show_labels">etiketleri göster</string>
+    <string name="tessera_more">diğer</string>
+    <string name="tessera_stop">durdur</string>
+    <string name="tessera_play">çal</string>
+    <string name="tessera_save">kaydet</string>
+</resources>

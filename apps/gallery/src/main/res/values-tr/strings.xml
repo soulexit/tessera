@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">GALERİ</string>
+    <string name="app_name">Galeri</string>
+    <string name="collection">koleksiyon</string>
+    <string name="albums">albümler</string>
+    <string name="favourites">favoriler</string>
+    <string name="no_favourites">Favori olarak işaretlediğiniz fotoğraflar burada görünür. Birini açıp yıldıza dokunun.</string>
+    <string name="no_photos">Henüz fotoğraf veya video yok. Çektikleriniz ya da kaydettikleriniz burada görünür.</string>
+    <string name="partial_access">Galeri ile yalnızca bazı fotoğrafları paylaştınız. Daha fazlasını seçmek için dokunun.</string>
+    <string name="no_albums">Henüz albüm yok.</string>
+    <string name="play">oynat</string>
+    <string name="share">paylaş</string>
+    <string name="unfavourite">favorilerden çıkar</string>
+    <string name="favourite">favorilere ekle</string>
+    <string name="delete">sil</string>
+    <string name="use_start">başlangıç arka planı yap</string>
+    <string name="use_lock">kilit ekranı arka planı yap</string>
+    <string name="details">ayrıntılar</string>
+    <string name="delete_video">video silinsin mi?</string>
+    <string name="delete_photo">fotoğraf silinsin mi?</string>
+    <string name="removed">Telefonunuzdan kaldırılır.</string>
+    <string name="name">ad</string>
+    <string name="taken">çekilme</string>
+    <string name="size">boyut</string>
+    <string name="length">süre</string>
+    <string name="file_size">dosya boyutu</string>
+    <string name="album">albüm</string>
+    <string name="folder">klasör</string>
+    <string name="ask_access">Galeri, telefonunuzdaki fotoğraf ve videoları gösterir. Android önce size sorar.</string>
+    <string name="allow_access">erişime izin ver</string>
+    <string name="delete_failed">Silinemedi</string>
+    <string name="no_player">Bu telefonda onu oynatan uygulama yok</string>
+    <string name="need_settings">Önce Tessera Ayarlar\'ı yükleyin</string>
+    <string name="settings_unreachable">Tessera Ayarlar\'a ulaşılamadı. Galeri\'yi ondan sonra yeniden yükleyin.</string>
+</resources>

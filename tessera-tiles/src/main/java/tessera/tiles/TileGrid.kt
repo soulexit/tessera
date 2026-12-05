@@ -1,5 +1,6 @@
 package tessera.tiles
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -259,19 +260,19 @@ fun TileGrid(
                     val height = cellSize * tile.size.rows - TILE_GAP
                     val half = EDIT_BUTTON_SIZE / 2
 
-                    EditButton(TesseraIcons.Unpin, "unpin", Modifier.offset(x + width - half, y - half)) {
+                    EditButton(TesseraIcons.Unpin, stringResource(R.string.tessera_unpin), Modifier.offset(x + width - half, y - half)) {
                         onRemoveTile(tile)
                     }
-                    EditButton(TesseraIcons.Resize, "resize", Modifier.offset(x + width - half, y + height - half)) {
+                    EditButton(TesseraIcons.Resize, stringResource(R.string.tessera_resize), Modifier.offset(x + width - half, y + height - half)) {
                         onResizeTile(tile)
                     }
                     EditButton(
-                        TesseraIcons.Animation, "animation",
+                        TesseraIcons.Animation, stringResource(R.string.tessera_animation),
                         Modifier.offset(x - half, y - half),
                         enabled = tileHasLiveContent(tile),
                     ) { onChangeAnimation(tile) }
                     if (onChangeBackground != null) {
-                        EditButton(TesseraIcons.Color, "background", Modifier.offset(x - half, y + height - half)) {
+                        EditButton(TesseraIcons.Color, stringResource(R.string.tessera_background), Modifier.offset(x - half, y + height - half)) {
                             onChangeBackground(tile)
                         }
                     }

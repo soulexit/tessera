@@ -2,6 +2,7 @@ package tessera.tiles
 
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 
@@ -51,8 +52,8 @@ enum class TileImageStyle {
 }
 
 // How a tile with live content alternates between its front and back.
-enum class TileAnimation(val label: String) {
-    Flip("flip"),
-    Peek("peek"),
-    None("none"),
+enum class TileAnimation(@StringRes val label: Int) {
+    Flip(R.string.tessera_anim_flip),
+    Peek(R.string.tessera_anim_peek),
+    None(R.string.tessera_anim_none),
 }

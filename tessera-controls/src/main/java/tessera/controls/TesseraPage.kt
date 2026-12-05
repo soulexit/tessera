@@ -1,5 +1,6 @@
 package tessera.controls
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -138,11 +139,12 @@ fun TesseraAppBar(buttons: @Composable RowScope.() -> Unit, menu: List<TesseraMe
                 }
             }
         }
+        val moreLabel = stringResource(R.string.tessera_more)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .clickable(onClickLabel = if (expanded) "hide labels" else "show labels") { expanded = !expanded }
-                .semantics { contentDescription = "more" }
+                .clickable(onClickLabel = if (expanded) stringResource(R.string.tessera_hide_labels) else stringResource(R.string.tessera_show_labels)) { expanded = !expanded }
+                .semantics { contentDescription = moreLabel }
                 .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

@@ -1,5 +1,6 @@
 package tessera.calendar
 
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraOption
 import tessera.controls.TesseraListPickerPage
@@ -73,31 +74,31 @@ class NewEventActivity : ComponentActivity() {
     }
 }
 
-private val DURATIONS = listOf<TesseraOption<Int?>>(
-    TesseraOption("30 minutes", 30),
-    TesseraOption("1 hour", 60),
-    TesseraOption("1.5 hours", 90),
-    TesseraOption("2 hours", 120),
-    TesseraOption("3 hours", 180),
-    TesseraOption("all day", null),
+private fun durationChoices(context: Context) = listOf<TesseraOption<Int?>>(
+    TesseraOption(context.tr(R.string.m30), 30),
+    TesseraOption(context.tr(R.string.h1), 60),
+    TesseraOption(context.tr(R.string.h1_5), 90),
+    TesseraOption(context.tr(R.string.h2), 120),
+    TesseraOption(context.tr(R.string.h3), 180),
+    TesseraOption(context.tr(R.string.all_day), null),
 )
 
-private val REMINDERS = listOf<TesseraOption<Int?>>(
-    TesseraOption("none", null),
-    TesseraOption("at start", 0),
-    TesseraOption("5 minutes", 5),
-    TesseraOption("15 minutes", 15),
-    TesseraOption("30 minutes", 30),
-    TesseraOption("1 hour", 60),
-    TesseraOption("1 day", 24 * 60),
+private fun reminderChoices(context: Context) = listOf<TesseraOption<Int?>>(
+    TesseraOption(context.tr(R.string.none), null),
+    TesseraOption(context.tr(R.string.at_start), 0),
+    TesseraOption(context.tr(R.string.m5), 5),
+    TesseraOption(context.tr(R.string.m15), 15),
+    TesseraOption(context.tr(R.string.m30), 30),
+    TesseraOption(context.tr(R.string.h1), 60),
+    TesseraOption(context.tr(R.string.d1), 24 * 60),
 )
 
-private val OCCURRENCES = listOf<TesseraOption<String?>>(
-    TesseraOption("once", null),
-    TesseraOption("every day", "FREQ=DAILY"),
-    TesseraOption("every week", "FREQ=WEEKLY"),
-    TesseraOption("every month", "FREQ=MONTHLY"),
-    TesseraOption("every year", "FREQ=YEARLY"),
+private fun occursChoices(context: Context) = listOf<TesseraOption<String?>>(
+    TesseraOption(context.tr(R.string.once), null),
+    TesseraOption(context.tr(R.string.every_day), "FREQ=DAILY"),
+    TesseraOption(context.tr(R.string.every_week), "FREQ=WEEKLY"),
+    TesseraOption(context.tr(R.string.every_month), "FREQ=MONTHLY"),
+    TesseraOption(context.tr(R.string.every_year), "FREQ=YEARLY"),
 )
 
 private enum class Picker { CALENDAR, DATE, TIME, DURATION, REMINDER, OCCURS }
@@ -113,15 +114,15 @@ private fun defaultStartTime(date: LocalDate): LocalTime {
 }
 
 // Existing events can hold values outside our preset lists; keep them selectable as-is.
-private fun durationOption(minutes: Int?): TesseraOption<Int?> =
-    DURATIONS.firstOrNull { it.value == minutes }
-        ?: TesseraOption(if (minutes!! % 60 == 0) "${minutes / 60} hours" else "$minutes minutes", minutes)
+private fun durationOption(context: Context, minutes: Int?): TesseraOption<Int?> =
+    durationChoices(context).firstOrNull { it.value == minutes }
+        ?: TesseraOption(if (minutes!! % 60 == 0) context.tr(R.string.hours_n, minutes / 60) else context.tr(R.string.minutes_n, minutes), minutes)
 
-private fun reminderOption(minutes: Int?): TesseraOption<Int?> =
-    REMINDERS.firstOrNull { it.value == minutes } ?: TesseraOption("$minutes minutes", minutes)
+private fun reminderOption(context: Context, minutes: Int?): TesseraOption<Int?> =
+    reminderChoices(context).firstOrNull { it.value == minutes } ?: TesseraOption(context.tr(R.string.minutes_n, minutes ?: 0), minutes)
 
-private fun occursOption(rrule: String?): TesseraOption<String?> =
-    OCCURRENCES.firstOrNull { it.value == rrule } ?: TesseraOption("custom (unchanged)", rrule)
+private fun occursOption(context: Context, rrule: String?): TesseraOption<String?> =
+    occursChoices(context).firstOrNull { it.value == rrule } ?: TesseraOption(context.tr(R.string.custom_unchanged), rrule)
 
 @Composable
 private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: () -> Unit) {
@@ -130,14 +131,17 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
     val settings = remember { CalendarSettings(context) }
     val use24Hour = TesseraTheme.settings.use24Hour(context)
     val formScroll = rememberScrollState()
+    val durations = remember(context) { durationChoices(context) }
+    val reminders = remember(context) { reminderChoices(context) }
+    val occurrences = remember(context) { occursChoices(context) }
 
     var title by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(initialDate) }
     var time by remember { mutableStateOf(defaultStartTime(initialDate)) }
-    var duration by remember { mutableStateOf(DURATIONS[1]) }
-    var reminder by remember { mutableStateOf(REMINDERS[3]) }
-    var occurs by remember { mutableStateOf(OCCURRENCES[0]) }
+    var duration by remember { mutableStateOf(durations[1]) }
+    var reminder by remember { mutableStateOf(reminders[3]) }
+    var occurs by remember { mutableStateOf(occurrences[0]) }
     var calendars by remember { mutableStateOf<List<DeviceCalendar>>(emptyList()) }
     var calendarId by remember { mutableStateOf<Long?>(null) }
     var hasPermission by remember { mutableStateOf(canWriteCalendar(context)) }
@@ -172,7 +176,7 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
                 CalendarRepository.loadEventForEdit(context, editEventId)
             }
             if (existing == null) {
-                Toast.makeText(context, "This appointment no longer exists", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.gone_toast), Toast.LENGTH_SHORT).show()
                 onClose()
                 return@LaunchedEffect
             }
@@ -181,10 +185,10 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
             location = existing.location
             date = existing.date
             time = existing.time
-            duration = durationOption(existing.durationMinutes)
-            reminder = reminderOption(existing.reminderMinutes)
+            duration = durationOption(context, existing.durationMinutes)
+            reminder = reminderOption(context, existing.reminderMinutes)
             originalReminder = existing.reminderMinutes
-            occurs = occursOption(existing.rrule)
+            occurs = occursOption(context, existing.rrule)
             loaded = true
         }
     }
@@ -219,17 +223,17 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
                 onClose()
             } else {
                 saving = false
-                Toast.makeText(context, "Couldn't save the appointment", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.couldnt_save), Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     when (picker) {
-        null -> TesseraPage(appTitle = "CALENDAR",
-            title = if (isEdit) "edit appointment" else "new appointment",
+        null -> TesseraPage(appTitle = stringResource(R.string.app_title),
+            title = stringResource(if (isEdit) R.string.edit_appt else R.string.new_appt),
             appBar = {
-                TesseraAppBarButton(TesseraIcons.Check, "save", enabled = !saving && loaded && calendarId != null) { save() }
-                TesseraAppBarButton(TesseraIcons.Close, "cancel") { onClose() }
+                TesseraAppBarButton(TesseraIcons.Check, stringResource(R.string.save), enabled = !saving && loaded && calendarId != null) { save() }
+                TesseraAppBarButton(TesseraIcons.Close, stringResource(R.string.cancel)) { onClose() }
             },
         ) {
             Column(
@@ -240,7 +244,7 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
             ) {
                 if (!hasPermission) {
                     Text(
-                        text = "allow calendar access",
+                        text = stringResource(R.string.allow_access),
                         fontFamily = TesseraFontFamily,
                         fontWeight = FontWeight.Normal,
                         fontSize = 18.sp,
@@ -250,66 +254,66 @@ private fun NewEventScreen(initialDate: LocalDate, editEventId: Long?, onClose: 
                             .padding(vertical = 8.dp),
                     )
                 }
-                FieldLabel("subject")
+                FieldLabel(stringResource(R.string.subject))
                 TesseraTextField(title, { title = it })
-                FieldLabel("location")
+                FieldLabel(stringResource(R.string.location))
                 TesseraTextField(location, { location = it })
-                FieldLabel("calendar")
+                FieldLabel(stringResource(R.string.calendar))
                 TesseraPickerField(
-                    value = calendars.firstOrNull { it.id == calendarId }?.name ?: "no calendar available",
+                    value = calendars.firstOrNull { it.id == calendarId }?.name ?: stringResource(R.string.no_calendar),
                     onClick = { if (!isEdit && calendars.isNotEmpty()) picker = Picker.CALENDAR },
                 )
-                FieldLabel("when")
+                FieldLabel(stringResource(R.string.when_label))
                 TesseraPickerField(formatLongDate(date), { picker = Picker.DATE })
                 if (duration.value != null) {
-                    FieldLabel("time")
+                    FieldLabel(stringResource(R.string.time))
                     TesseraPickerField(formatEventTime(time, use24Hour), { picker = Picker.TIME })
                 }
-                FieldLabel("how long")
+                FieldLabel(stringResource(R.string.how_long))
                 TesseraPickerField(duration.label, { picker = Picker.DURATION })
-                FieldLabel("reminder")
+                FieldLabel(stringResource(R.string.reminder))
                 TesseraPickerField(reminder.label, { picker = Picker.REMINDER })
-                FieldLabel("occurs")
+                FieldLabel(stringResource(R.string.occurs))
                 TesseraPickerField(occurs.label, { picker = Picker.OCCURS })
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
         Picker.CALENDAR -> TesseraListPickerPage(
-            appTitle = "CALENDAR",
-            title = "choose calendar",
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.choose_calendar),
             options = calendars.map { TesseraOption<Long?>(it.name, it.id) },
             selected = calendarId,
             onSelect = { calendarId = it; picker = null },
         )
         Picker.DURATION -> TesseraListPickerPage(
-            appTitle = "CALENDAR",
-            title = "how long",
-            options = DURATIONS,
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.how_long),
+            options = durations,
             selected = duration.value,
-            onSelect = { value -> duration = DURATIONS.first { it.value == value }; picker = null },
+            onSelect = { value -> duration = durations.first { it.value == value }; picker = null },
         )
         Picker.REMINDER -> TesseraListPickerPage(
-            appTitle = "CALENDAR",
-            title = "reminder",
-            options = REMINDERS,
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.reminder),
+            options = reminders,
             selected = reminder.value,
-            onSelect = { value -> reminder = REMINDERS.first { it.value == value }; picker = null },
+            onSelect = { value -> reminder = reminders.first { it.value == value }; picker = null },
         )
         Picker.OCCURS -> TesseraListPickerPage(
-            appTitle = "CALENDAR",
-            title = "occurs",
-            options = OCCURRENCES,
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.occurs),
+            options = occurrences,
             selected = occurs.value,
-            onSelect = { value -> occurs = OCCURRENCES.first { it.value == value }; picker = null },
+            onSelect = { value -> occurs = occurrences.first { it.value == value }; picker = null },
         )
         Picker.DATE -> TesseraDatePickerPage(
-            appTitle = "CALENDAR",
+            appTitle = stringResource(R.string.app_title),
             initial = date,
             onDone = { date = it; picker = null },
             onCancel = { picker = null },
         )
         Picker.TIME -> TesseraTimePickerPage(
-            appTitle = "CALENDAR",
+            appTitle = stringResource(R.string.app_title),
             initial = time,
             use24Hour = use24Hour,
             onDone = { time = it; picker = null },

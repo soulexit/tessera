@@ -1,6 +1,7 @@
 package tessera.files
 
 import android.content.Context
+import androidx.annotation.StringRes
 import android.media.MediaScannerConnection
 import android.os.Environment
 import android.provider.MediaStore
@@ -36,16 +37,16 @@ data class FileEntry(
 /** A place files live: the phone's own storage or a memory card. */
 data class StorageRoot(val name: String, val dir: File, val removable: Boolean)
 
-enum class FileSort(val label: String, val reverseLabel: String) {
-    Name("name (a to z)", "name (z to a)"),
-    Date("date (newest first)", "date (oldest first)"),
-    Size("size (largest first)", "size (smallest first)"),
-    Type("type (a to z)", "type (z to a)"),
+enum class FileSort(@StringRes val label: Int, @StringRes val reverseLabel: Int) {
+    Name(R.string.sort_name, R.string.sort_name_r),
+    Date(R.string.sort_date, R.string.sort_date_r),
+    Size(R.string.sort_size, R.string.sort_size_r),
+    Type(R.string.sort_type, R.string.sort_type_r),
 }
 
 /** A sort and its direction; [reversed] flips the usual order (folders still come first). */
 data class SortOrder(val sort: FileSort, val reversed: Boolean = false) {
-    val label: String get() = if (reversed) sort.reverseLabel else sort.label
+    @get:StringRes val label: Int get() = if (reversed) sort.reverseLabel else sort.label
 
     companion object {
         val all = FileSort.entries.flatMap { listOf(SortOrder(it), SortOrder(it, reversed = true)) }
@@ -71,25 +72,25 @@ object FileStore {
 
     /** The phone's storage first, then any memory cards. */
     fun roots(context: Context): List<StorageRoot> {
-        val phone = StorageRoot("phone", Environment.getExternalStorageDirectory(), removable = false)
+        val phone = StorageRoot(context.getString(R.string.phone), Environment.getExternalStorageDirectory(), removable = false)
         // Each volume's app folder is <root>/Android/data/<package>/files: its root is four levels up.
         val cards = context.getExternalFilesDirs(null).drop(1).filterNotNull().mapNotNull { appDir ->
             generateSequence(appDir) { it.parentFile }.drop(4).firstOrNull()
         }.filter { it.canRead() }
         return listOf(phone) + cards.mapIndexed { i, dir ->
-            StorageRoot(if (cards.size == 1) "sd card" else "sd card ${i + 1}", dir, removable = true)
+            StorageRoot(if (cards.size == 1) context.getString(R.string.sd_card) else context.getString(R.string.sd_card_n, i + 1), dir, removable = true)
         }
     }
 
     /** The folders people look in most, when they exist. */
-    fun shortcuts(): List<Pair<String, File>> = listOf(
-        "downloads" to Environment.DIRECTORY_DOWNLOADS,
-        "documents" to Environment.DIRECTORY_DOCUMENTS,
-        "camera" to Environment.DIRECTORY_DCIM,
-        "pictures" to Environment.DIRECTORY_PICTURES,
-        "music" to Environment.DIRECTORY_MUSIC,
-        "videos" to Environment.DIRECTORY_MOVIES,
-    ).map { (label, type) -> label to Environment.getExternalStoragePublicDirectory(type) }
+    fun shortcuts(context: Context): List<Pair<String, File>> = listOf(
+        R.string.downloads to Environment.DIRECTORY_DOWNLOADS,
+        R.string.documents to Environment.DIRECTORY_DOCUMENTS,
+        R.string.camera to Environment.DIRECTORY_DCIM,
+        R.string.pictures to Environment.DIRECTORY_PICTURES,
+        R.string.music to Environment.DIRECTORY_MUSIC,
+        R.string.videos to Environment.DIRECTORY_MOVIES,
+    ).map { (label, type) -> context.getString(label) to Environment.getExternalStoragePublicDirectory(type) }
         .filter { it.second.isDirectory }
 
     /** A folder's contents, folders first, hidden files left out. Null if it can't be read. */

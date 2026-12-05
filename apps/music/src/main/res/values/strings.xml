@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">MUSIC</string>
+    <string name="app_name">Music</string>
+    <string name="radio_title"> · RADIO</string>
+    <string name="artists">artists</string>
+    <string name="albums">albums</string>
+    <string name="songs">songs</string>
+    <string name="radio">radio</string>
+    <string name="shuffle_all">shuffle all</string>
+    <string name="settings">settings</string>
+    <string name="no_music">No music on this phone yet. Songs you copy to it show up here.</string>
+    <string name="album_1">1 album</string>
+    <string name="albums_n">%d albums</string>
+    <string name="song_1">1 song</string>
+    <string name="songs_n">%d songs</string>
+    <string name="play">play</string>
+    <string name="shuffle">shuffle</string>
+    <string name="pause">pause</string>
+    <string name="search_stations">search stations</string>
+    <string name="searching">searching…</string>
+    <string name="no_stations">No stations by that name.</string>
+    <string name="no_directory">Couldn\'t reach the station directory. Check the connection.</string>
+    <string name="try_again">try again</string>
+    <string name="favourites">favourites</string>
+    <string name="near_you">near you</string>
+    <string name="popular_in">popular in %s</string>
+    <string name="popular_worldwide">popular worldwide</string>
+    <string name="finding_stations">finding stations…</string>
+    <string name="credit">Stations from Radio Browser, a free community directory.</string>
+    <string name="live">live</string>
+    <string name="previous">previous</string>
+    <string name="next">next</string>
+    <string name="unfavourite">unfavourite</string>
+    <string name="favourite">favourite</string>
+    <string name="shuffle_on">shuffle on</string>
+    <string name="shuffle_off">shuffle off</string>
+    <string name="repeat_off">repeat off</string>
+    <string name="repeat_all">repeat all</string>
+    <string name="repeat_one">repeat one</string>
+    <string name="music_folders">music folders</string>
+    <string name="folders_intro">Music plays songs from the folders turned on here. Voice notes, recordings and app sounds start turned off, and anything shorter than 30 seconds is left out.</string>
+    <string name="no_folders">No folders with music yet.</string>
+    <string name="phone_storage">phone storage</string>
+    <string name="ask_access">Music plays the songs on your phone. Android asks you first.</string>
+    <string name="allow_access">allow access</string>
+</resources>

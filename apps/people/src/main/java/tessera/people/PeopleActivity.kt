@@ -1,5 +1,6 @@
 package tessera.people
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -130,10 +131,10 @@ private fun PeopleScreen() {
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { VCardImport.import(context, uri) }.getOrNull() }
             importMessage = when {
-                result == null -> "This file couldn't be read."
-                result.added == 0 && result.skipped == 0 -> "There were no contacts in this file."
-                else -> "Added ${result.added}. " +
-                    if (result.skipped > 0) "${result.skipped} were already in your contacts or had no name." else ""
+                result == null -> context.getString(R.string.import_unreadable)
+                result.added == 0 && result.skipped == 0 -> context.getString(R.string.import_none)
+                else -> context.getString(R.string.import_added, result.added) +
+                    if (result.skipped > 0) context.getString(R.string.import_skipped, result.skipped) else ""
             }
             reload++
         }
@@ -154,9 +155,9 @@ private fun PeopleScreen() {
 
     if (showSettings) {
         TesseraListPickerPage(
-            appTitle = "PEOPLE",
-            title = "sort list by",
-            options = listOf(TesseraOption("first name", ContactSort.FirstName), TesseraOption("last name", ContactSort.LastName)),
+            appTitle = stringResource(R.string.app_title),
+            title = stringResource(R.string.sort_by),
+            options = listOf(TesseraOption(stringResource(R.string.first_name), ContactSort.FirstName), TesseraOption(stringResource(R.string.last_name), ContactSort.LastName)),
             selected = sort,
             onSelect = {
                 PeoplePrefs.setSort(context, it)
@@ -190,23 +191,23 @@ private fun PeopleScreen() {
 
     Box(modifier = Modifier.fillMaxSize()) {
         TesseraPanorama(
-            title = "people",
-            sections = sections,
+            title = stringResource(R.string.people),
+            sections = listOf(stringResource(R.string.sec_all), stringResource(R.string.sec_favourites), stringResource(R.string.sec_recent)),
             appBar = {
-                TesseraAppBarButton(TesseraIcons.Add, "new") {
+                TesseraAppBarButton(TesseraIcons.Add, stringResource(R.string.new_item)) {
                     context.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
                 }
-                TesseraAppBarButton(TesseraIcons.Import, "import") {
+                TesseraAppBarButton(TesseraIcons.Import, stringResource(R.string.import_label)) {
                     importLauncher.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory", "application/octet-stream"))
                 }
-                TesseraAppBarButton(TesseraIcons.Settings, "settings") { showSettings = true }
+                TesseraAppBarButton(TesseraIcons.Settings, stringResource(R.string.settings)) { showSettings = true }
             },
         ) { index ->
             when {
-                !canRead -> PeopleMessage("allow contacts access", TesseraTheme.colors.accent, Modifier.clickable { requestPermissions() })
+                !canRead -> PeopleMessage(stringResource(R.string.allow_contacts), TesseraTheme.colors.accent, Modifier.clickable { requestPermissions() })
                 contacts == null -> Unit
                 else -> when (sections[index]) {
-                    "all" -> if (list.isEmpty()) PeopleMessage("no contacts", TesseraTheme.colors.textTertiary) else LazyColumn(
+                    "all" -> if (list.isEmpty()) PeopleMessage(stringResource(R.string.no_contacts), TesseraTheme.colors.textTertiary) else LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp),
@@ -229,7 +230,7 @@ private fun PeopleScreen() {
                     "favourites" -> FavouritesGrid(list.filter { it.starred })
                     else -> if (recent.isEmpty()) {
                         PeopleMessage(
-                            if (CallHistory.canRead(context)) "people you call show up here" else "allow call history to see recent people",
+                            if (CallHistory.canRead(context)) stringResource(R.string.recent_hint) else stringResource(R.string.recent_allow),
                             TesseraTheme.colors.textTertiary,
                         )
                     } else {
@@ -256,9 +257,9 @@ private fun PeopleScreen() {
 
         importMessage?.let { message ->
             TesseraMessageBox(
-                title = "import contacts",
+                title = stringResource(R.string.import_contacts),
                 message = message,
-                confirmLabel = "ok",
+                confirmLabel = stringResource(R.string.ok),
                 onConfirm = { importMessage = null },
                 onCancel = { importMessage = null },
             )
@@ -271,7 +272,7 @@ private fun PeopleScreen() {
 private fun FavouritesGrid(favourites: List<ContactSummary>) {
     val context = LocalContext.current
     if (favourites.isEmpty()) {
-        PeopleMessage("open someone and tap favourite to add them here", TesseraTheme.colors.textTertiary)
+        PeopleMessage(stringResource(R.string.fav_hint), TesseraTheme.colors.textTertiary)
         return
     }
     LazyVerticalGrid(

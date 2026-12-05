@@ -1,5 +1,6 @@
 package tessera.controls
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -126,7 +127,7 @@ fun TesseraDatePickerPage(
     initial: LocalDate,
     onDone: (LocalDate) -> Unit,
     onCancel: () -> Unit,
-    title: String = "choose date",
+    title: String = stringResource(R.string.tessera_choose_date),
 ) {
     val years = remember { (minOf(initial.year, LocalDate.now().year) - 1..LocalDate.now().year + 10).toList() }
     var year by remember { mutableStateOf(initial.year) }
@@ -139,8 +140,8 @@ fun TesseraDatePickerPage(
         appTitle = appTitle,
         title = title,
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Check, "done") { onDone(LocalDate.of(year, month, safeDay)) }
-            TesseraAppBarButton(TesseraIcons.Close, "cancel") { onCancel() }
+            TesseraAppBarButton(TesseraIcons.Check, stringResource(R.string.tessera_done)) { onDone(LocalDate.of(year, month, safeDay)) }
+            TesseraAppBarButton(TesseraIcons.Close, stringResource(R.string.tessera_cancel)) { onCancel() }
         },
     ) {
         WheelRow {
@@ -186,7 +187,7 @@ fun TesseraTimePickerPage(
     use24Hour: Boolean,
     onDone: (LocalTime) -> Unit,
     onCancel: () -> Unit,
-    title: String = "choose time",
+    title: String = stringResource(R.string.tessera_choose_time),
 ) {
     var hour by remember { mutableStateOf(initial.hour) }
     var minute by remember { mutableStateOf(initial.minute) }
@@ -195,8 +196,8 @@ fun TesseraTimePickerPage(
         appTitle = appTitle,
         title = title,
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Check, "done") { onDone(LocalTime.of(hour, minute)) }
-            TesseraAppBarButton(TesseraIcons.Close, "cancel") { onCancel() }
+            TesseraAppBarButton(TesseraIcons.Check, stringResource(R.string.tessera_done)) { onDone(LocalTime.of(hour, minute)) }
+            TesseraAppBarButton(TesseraIcons.Close, stringResource(R.string.tessera_cancel)) { onCancel() }
         },
     ) {
         WheelRow {
@@ -228,7 +229,7 @@ fun TesseraTimePickerPage(
                     initialIndex = if (initial.hour >= 12) 1 else 0,
                     onSelected = { hour = hour % 12 + if (it == 1) 12 else 0 },
                     modifier = Modifier.weight(1f),
-                ) { index, selected -> TesseraWheelCell(if (index == 0) "am" else "pm", null, selected) }
+                ) { index, selected -> TesseraWheelCell(stringResource(if (index == 0) R.string.tessera_am else R.string.tessera_pm), null, selected) }
             }
         }
     }

@@ -3,6 +3,7 @@ package tessera.gallery
 import android.app.RecoverableSecurityException
 import android.content.ActivityNotFoundException
 import android.content.Context
+import androidx.annotation.StringRes
 import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.Bitmap
@@ -135,7 +136,7 @@ private fun GalleryApp() {
                     } catch (e: RecoverableSecurityException) {
                         confirm.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
                     } catch (e: SecurityException) {
-                        toast(context, "Couldn't delete it")
+                        toast(context, R.string.delete_failed)
                     }
                 }
             },
@@ -152,14 +153,14 @@ private fun openWith(context: Context, item: MediaItem) {
     try {
         context.startActivity(view)
     } catch (e: ActivityNotFoundException) {
-        toast(context, "No app on this phone plays it")
+        toast(context, R.string.no_player)
     }
 }
 
 // Tessera Settings saves the photo and switches the background to it.
 private fun useAsBackground(context: Context, item: MediaItem, which: String) {
     if (!TesseraSettings.isInstalled(context)) {
-        toast(context, "Install Tessera Settings first")
+        toast(context, R.string.need_settings)
         return
     }
     val set = Intent()
@@ -171,8 +172,8 @@ private fun useAsBackground(context: Context, item: MediaItem, which: String) {
         context.startActivity(set)
     } catch (e: Exception) {
         // Missing, or Gallery was installed before Tessera Settings (no permission yet).
-        toast(context, "Couldn't reach Tessera Settings. Reinstall Gallery after it.")
+        toast(context, R.string.settings_unreachable)
     }
 }
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+private fun toast(context: Context, @StringRes text: Int) = Toast.makeText(context, context.getString(text), Toast.LENGTH_SHORT).show()

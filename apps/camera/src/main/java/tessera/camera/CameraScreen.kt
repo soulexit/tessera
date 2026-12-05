@@ -1,5 +1,6 @@
 package tessera.camera
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -224,14 +226,14 @@ private fun TopBar(ui: CameraUi, actions: CameraActions, angle: Float, modifier:
     ) {
         if (ui.caps.hasFlash && ui.lens == Lens.Back) {
             val (icon, label) = when (ui.flash) {
-                FlashMode.Auto -> TesseraIcons.FlashAuto to "flash auto"
-                FlashMode.On -> TesseraIcons.Flash to "flash on"
-                FlashMode.Off -> TesseraIcons.FlashOff to "flash off"
+                FlashMode.Auto -> TesseraIcons.FlashAuto to stringResource(R.string.flash_auto)
+                FlashMode.On -> TesseraIcons.Flash to stringResource(R.string.flash_on)
+                FlashMode.Off -> TesseraIcons.FlashOff to stringResource(R.string.flash_off)
             }
             GlyphButton(icon, label, angle, actions.cycleFlash)
         }
         if (ui.caps.hasFront && !ui.recording) {
-            GlyphButton(TesseraIcons.CameraSwitch, if (ui.lens == Lens.Back) "front camera" else "main camera", angle, actions.switchLens)
+            GlyphButton(TesseraIcons.CameraSwitch, if (ui.lens == Lens.Back) stringResource(R.string.front_camera) else stringResource(R.string.main_camera), angle, actions.switchLens)
         }
         Spacer(Modifier.weight(1f))
         if (ui.recording) {
@@ -247,7 +249,7 @@ private fun TopBar(ui: CameraUi, actions: CameraActions, angle: Float, modifier:
             Box(
                 Modifier
                     .size(48.dp)
-                    .semantics { contentDescription = "settings" }
+                    .description(stringResource(R.string.settings))
                     .clickable { actions.openSettings() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -280,9 +282,9 @@ private fun ProRow(ui: CameraUi, available: List<Pro>, scrim: Color, onOpen: (Pr
                 Modifier.weight(1f).clickable { onOpen(pro) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(pro.label, fontFamily = TesseraFontFamily, fontSize = 12.sp, color = if (open) colors.accent else colors.textSecondary, maxLines = 1)
+                Text(stringResource(pro.label), fontFamily = TesseraFontFamily, fontSize = 12.sp, color = if (open) colors.accent else colors.textSecondary, maxLines = 1)
                 Text(
-                    text = step.label,
+                    text = step.text(LocalContext.current),
                     fontFamily = TesseraFontFamily,
                     fontSize = 15.sp,
                     color = if (open) colors.accent else colors.textPrimary,
@@ -302,6 +304,7 @@ private fun ProDial(steps: List<Step>, selected: Int, onSelect: (Int) -> Unit) {
     val colors = TesseraTheme.colors
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val context = LocalContext.current
     var position by remember(steps) { mutableFloatStateOf(selected.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(selected, dragging) { if (!dragging) position = selected.toFloat() }
@@ -311,14 +314,14 @@ private fun ProDial(steps: List<Step>, selected: Int, onSelect: (Int) -> Unit) {
         val radiusPx = with(density) { radius.toPx() }
         // Stops sit far enough apart for their names: a tenth of the half circle at least.
         val widest = remember(steps) {
-            steps.maxOf { measurer.measure(it.label, TextStyle(fontFamily = TesseraFontFamily, fontSize = 17.sp)).size.width }
+            steps.maxOf { measurer.measure(it.text(context), TextStyle(fontFamily = TesseraFontFamily, fontSize = 17.sp)).size.width }
         }
         val spacing = with(density) { ((widest + 12.dp.toPx()) / (radiusPx + 22.dp.toPx())) }.coerceIn((PI / 11).toFloat(), (PI / 4).toFloat())
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(radius + 44.dp)
-                .semantics { contentDescription = "dial" }
+                .description(stringResource(R.string.dial))
                 .pointerInput(steps) {
                     detectHorizontalDragGestures(
                         onDragStart = { dragging = true },
@@ -362,7 +365,7 @@ private fun ProDial(steps: List<Step>, selected: Int, onSelect: (Int) -> Unit) {
                 val fade = (1f - abs((a + PI / 2) / (PI / 2)).toFloat() * 0.6f).coerceIn(0f, 1f)
                 drawLine(ink.copy(alpha = fade), centre + dir * (radiusPx - 10.dp.toPx()), centre + dir * radiusPx, 2.dp.toPx())
                 val text = measurer.measure(
-                    step.label,
+                    step.text(context),
                     TextStyle(fontFamily = TesseraFontFamily, fontSize = if (chosen) 17.sp else 13.sp, color = ink.copy(alpha = fade)),
                 )
                 val at = centre + dir * (radiusPx + 22.dp.toPx())
@@ -404,7 +407,7 @@ private fun BottomBar(ui: CameraUi, actions: CameraActions, angle: Float, scrim:
         }
         RoundButton(
             icon = TesseraIcons.Camera,
-            label = "take photo",
+            label = stringResource(R.string.take_photo),
             size = 76.dp,
             iconSize = 32.dp,
             angle = angle,
@@ -414,7 +417,7 @@ private fun BottomBar(ui: CameraUi, actions: CameraActions, angle: Float, scrim:
             if (!ui.forResult) {
                 RoundButton(
                     icon = if (ui.recording) TesseraIcons.RecordStop else TesseraIcons.Video,
-                    label = if (ui.recording) "stop recording" else "record video",
+                    label = if (ui.recording) stringResource(R.string.stop_recording) else stringResource(R.string.record_video),
                     size = 52.dp,
                     iconSize = 22.dp,
                     angle = angle,
@@ -462,7 +465,7 @@ private fun LastCapture(capture: Capture, angle: Float, onClick: () -> Unit) {
             .size(52.dp)
             .rotate(angle)
             .border(1.dp, TesseraTheme.colors.textSecondary)
-            .semantics { contentDescription = "camera roll" }
+            .description(stringResource(R.string.camera_roll))
             .clickable(onClick = onClick),
     ) {
         image?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -474,18 +477,20 @@ private fun LastCapture(capture: Capture, angle: Float, onClick: () -> Unit) {
 fun AskCamera(denied: Boolean, onAsk: () -> Unit) {
     TesseraTheme(darkTheme = true) {
         TesseraSystemBars(dark = true)
-        tessera.controls.TesseraPage(appTitle = APP_TITLE, title = "camera") {
+        tessera.controls.TesseraPage(appTitle = stringResource(R.string.app_title), title = stringResource(R.string.camera)) {
             Text(
-                text = if (denied) "Camera isn't allowed to use the camera. Allow it in Android's settings for this app."
-                else "Camera needs your permission to use the camera. Android asks you first.",
+                text = if (denied) stringResource(R.string.camera_denied)
+                else stringResource(R.string.camera_ask),
                 fontFamily = TesseraFontFamily,
                 fontSize = 18.sp,
                 color = TesseraTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
-            tessera.controls.TesseraButton(if (denied) "open settings" else "allow camera", onAsk, Modifier.padding(horizontal = 16.dp))
+            tessera.controls.TesseraButton(if (denied) stringResource(R.string.open_settings) else stringResource(R.string.allow_camera), onAsk, Modifier.padding(horizontal = 16.dp))
         }
     }
 }
 
-internal const val APP_TITLE = "CAMERA"
+
+/** Names a control for TalkBack; the text is read in composition, where resources are at hand. */
+private fun Modifier.description(text: String) = semantics { contentDescription = text }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tessera_anim_flip">çevir</string>
+    <string name="tessera_anim_peek">göz at</string>
+    <string name="tessera_anim_none">yok</string>
+    <string name="tessera_unpin">sabitlemeyi kaldır</string>
+    <string name="tessera_resize">yeniden boyutlandır</string>
+    <string name="tessera_animation">animasyon</string>
+    <string name="tessera_background">arka plan</string>
+</resources>

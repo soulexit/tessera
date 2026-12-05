@@ -47,7 +47,7 @@ class FilesRenders {
     private fun Folder(selecting: Boolean) {
         var menu by remember { mutableStateOf<String?>(null) }
         val entries = FileStore.list(dir, SortOrder(FileSort.Name))!!
-        TesseraPage(appTitle = APP_TITLE, title = "download", appBar = {
+        TesseraPage(appTitle = appTitle(), title = "download", appBar = {
             if (selecting) {
                 TesseraAppBarButton(TesseraIcons.Share, "share") {}
                 TesseraAppBarButton(TesseraIcons.Copy, "copy") {}
@@ -89,7 +89,7 @@ class FilesRenders {
     }
 
     @Test fun device() { tessera.render("files-device") {
-        TesseraPage(appTitle = APP_TITLE, title = "this device") {
+        TesseraPage(appTitle = appTitle(), title = "this device") {
             Column {
                 SectionLabel("storage")
                 PlaceRow(TesseraIcons.Storage, "phone", "31.2 GB free of 128 GB") {}
@@ -122,5 +122,11 @@ class FilesRenders {
         }) {
             ImageViewer(pictures, start = 0, onClose = {}, onShare = {}, onDelete = {}, onOpenWith = {}, onDetails = {})
         }
+    }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        tessera.render("tr-files-folder") { Folder(selecting = true) }
     }
 }

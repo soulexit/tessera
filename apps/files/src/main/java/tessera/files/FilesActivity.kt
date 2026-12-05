@@ -1,5 +1,6 @@
 package tessera.files
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -67,7 +68,8 @@ import tessera.core.TesseraFontFamily
 import tessera.core.TesseraIcons
 import tessera.core.TesseraTheme
 
-const val APP_TITLE = "FILES"
+@Composable
+fun appTitle() = stringResource(R.string.app_title)
 
 class FilesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,7 +136,7 @@ private fun FilesApp() {
     var busy by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val roots = remember(resumed) { FileStore.roots(context) }
+    val roots = remember(resumed, context) { FileStore.roots(context) }
 
     fun open(dir: File?) {
         path = dir?.absolutePath
@@ -167,7 +169,7 @@ private fun FilesApp() {
             val failed = withContext(Dispatchers.IO) { work() }
             busy = null
             revision++
-            val message = if (failed > 0) "$failed couldn't be changed" else done
+            val message = if (failed > 0) context.getString(R.string.n_failed, failed) else done
             if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
@@ -185,9 +187,9 @@ private fun FilesApp() {
         Overlay.Sort -> {
             BackHandler { overlay = null }
             TesseraListPickerPage(
-                appTitle = APP_TITLE,
-                title = "sort by",
-                options = SortOrder.all.map { TesseraOption(it.label, it) },
+                appTitle = appTitle(),
+                title = stringResource(R.string.sort_by),
+                options = SortOrder.all.map { TesseraOption(stringResource(it.label), it) },
                 selected = sort,
                 onSelect = {
                     sort = it
@@ -199,24 +201,24 @@ private fun FilesApp() {
         }
         Overlay.NewFolder -> {
             val dir = File(path ?: return)
-            NamePage("new folder", FileStore.freeName(dir, "new folder"), onCancel = { overlay = null }) { name ->
+            NamePage(stringResource(R.string.new_folder), FileStore.freeName(dir, stringResource(R.string.new_folder)), onCancel = { overlay = null }) { name ->
                 when {
                     !validName(context, name) -> Unit
-                    File(dir, name).exists() -> Toast.makeText(context, "That name is taken", Toast.LENGTH_SHORT).show()
+                    File(dir, name).exists() -> Toast.makeText(context, context.getString(R.string.name_taken), Toast.LENGTH_SHORT).show()
                     FileStore.newFolder(dir, name) -> { overlay = null; revision++ }
-                    else -> Toast.makeText(context, "Couldn't make the folder", Toast.LENGTH_SHORT).show()
+                    else -> Toast.makeText(context, context.getString(R.string.folder_failed), Toast.LENGTH_SHORT).show()
                 }
             }
             return
         }
         is Overlay.Rename -> {
-            NamePage("rename", o.file.name, onCancel = { overlay = null }) { name ->
+            NamePage(stringResource(R.string.rename), o.file.name, onCancel = { overlay = null }) { name ->
                 when {
                     name == o.file.name -> overlay = null
                     !validName(context, name) -> Unit
-                    File(o.file.parentFile, name).exists() -> Toast.makeText(context, "That name is taken", Toast.LENGTH_SHORT).show()
+                    File(o.file.parentFile, name).exists() -> Toast.makeText(context, context.getString(R.string.name_taken), Toast.LENGTH_SHORT).show()
                     FileStore.rename(context, o.file, name) != null -> { overlay = null; revision++ }
-                    else -> Toast.makeText(context, "Couldn't rename it", Toast.LENGTH_SHORT).show()
+                    else -> Toast.makeText(context, context.getString(R.string.rename_failed), Toast.LENGTH_SHORT).show()
                 }
             }
             return
@@ -240,15 +242,15 @@ private fun FilesApp() {
         )
         (overlay as? Overlay.Delete)?.let { o ->
             TesseraMessageBox(
-                title = "delete?",
-                message = "Delete \"${o.files[0].name}\"? This can't be undone.",
-                confirmLabel = "delete",
+                title = stringResource(R.string.delete_q),
+                message = stringResource(R.string.delete_named, o.files[0].name),
+                confirmLabel = stringResource(R.string.delete),
                 onConfirm = {
                     overlay = null
                     val gone = o.files.map { it.absolutePath }.toSet()
                     val left = images.filter { it.absolutePath !in gone }
                     viewer = if (left.isEmpty()) null else left to images.indexOfFirst { it.absolutePath in gone }.coerceIn(0, left.size - 1)
-                    run("deleting…", null) { FileStore.delete(context, o.files) }
+                    run(context.getString(R.string.deleting), null) { FileStore.delete(context, o.files) }
                 },
                 onCancel = { overlay = null },
             )
@@ -291,59 +293,59 @@ private fun FilesApp() {
             onMenu = { entry -> if (!selecting) menuFor = if (menuFor == entry.path) null else entry.path },
             menu = { entry ->
                 listOf(
-                    TesseraMenuItem("share", enabled = !entry.isFolder) { menuFor = null; share(context, listOf(entry.file)) },
-                    TesseraMenuItem("copy") { menuFor = null; clipboard = Clipboard(listOf(entry.file), move = false) },
-                    TesseraMenuItem("move") { menuFor = null; clipboard = Clipboard(listOf(entry.file), move = true) },
-                    TesseraMenuItem("rename") { menuFor = null; overlay = Overlay.Rename(entry.file) },
-                    TesseraMenuItem("delete") { menuFor = null; overlay = Overlay.Delete(listOf(entry.file)) },
-                    TesseraMenuItem("details") { menuFor = null; overlay = Overlay.Details(entry) },
+                    TesseraMenuItem(context.getString(R.string.share), enabled = !entry.isFolder) { menuFor = null; share(context, listOf(entry.file)) },
+                    TesseraMenuItem(context.getString(R.string.copy)) { menuFor = null; clipboard = Clipboard(listOf(entry.file), move = false) },
+                    TesseraMenuItem(context.getString(R.string.move)) { menuFor = null; clipboard = Clipboard(listOf(entry.file), move = true) },
+                    TesseraMenuItem(context.getString(R.string.rename)) { menuFor = null; overlay = Overlay.Rename(entry.file) },
+                    TesseraMenuItem(context.getString(R.string.delete)) { menuFor = null; overlay = Overlay.Delete(listOf(entry.file)) },
+                    TesseraMenuItem(context.getString(R.string.details)) { menuFor = null; overlay = Overlay.Details(entry) },
                 )
             },
             appBarMenu = { entries ->
                 listOf(
-                    TesseraMenuItem("select all", enabled = entries.isNotEmpty()) {
+                    TesseraMenuItem(context.getString(R.string.select_all), enabled = entries.isNotEmpty()) {
                         menuFor = null; selecting = true; selected = entries.map { it.path }.toSet()
                     },
-                    TesseraMenuItem("select none", enabled = selecting && selected.isNotEmpty()) { selected = emptySet() },
+                    TesseraMenuItem(context.getString(R.string.select_none), enabled = selecting && selected.isNotEmpty()) { selected = emptySet() },
                 )
             },
             appBar = {
                 if (selecting) {
                     val files = selected.map(::File)
                     val any = files.isNotEmpty()
-                    TesseraAppBarButton(TesseraIcons.Share, "share", enabled = any && files.none { it.isDirectory }) { share(context, files) }
-                    TesseraAppBarButton(TesseraIcons.Copy, "copy", enabled = any) {
+                    TesseraAppBarButton(TesseraIcons.Share, stringResource(R.string.share), enabled = any && files.none { it.isDirectory }) { share(context, files) }
+                    TesseraAppBarButton(TesseraIcons.Copy, stringResource(R.string.copy), enabled = any) {
                         clipboard = Clipboard(files, move = false); selecting = false; selected = emptySet()
                     }
-                    TesseraAppBarButton(TesseraIcons.Cut, "move", enabled = any) {
+                    TesseraAppBarButton(TesseraIcons.Cut, stringResource(R.string.move), enabled = any) {
                         clipboard = Clipboard(files, move = true); selecting = false; selected = emptySet()
                     }
-                    TesseraAppBarButton(TesseraIcons.Delete, "delete", enabled = any) { overlay = Overlay.Delete(files) }
+                    TesseraAppBarButton(TesseraIcons.Delete, stringResource(R.string.delete), enabled = any) { overlay = Overlay.Delete(files) }
                 } else {
                     val clip = clipboard
                     if (clip != null) {
-                        TesseraAppBarButton(TesseraIcons.Paste, if (clip.move) "move here" else "paste") {
+                        TesseraAppBarButton(TesseraIcons.Paste, if (clip.move) stringResource(R.string.move_here) else stringResource(R.string.paste)) {
                             clipboard = null
-                            run(if (clip.move) "moving…" else "copying…", null) { FileStore.paste(context, clip.files, current, clip.move) }
+                            run(context.getString(if (clip.move) R.string.moving else R.string.copying), null) { FileStore.paste(context, clip.files, current, clip.move) }
                         }
                     }
-                    TesseraAppBarButton(TesseraIcons.FolderAdd, "new folder") { overlay = Overlay.NewFolder }
-                    TesseraAppBarButton(TesseraIcons.Select, "select") { menuFor = null; selecting = true }
-                    TesseraAppBarButton(TesseraIcons.Sort, "sort") { overlay = Overlay.Sort }
+                    TesseraAppBarButton(TesseraIcons.FolderAdd, stringResource(R.string.new_folder)) { overlay = Overlay.NewFolder }
+                    TesseraAppBarButton(TesseraIcons.Select, stringResource(R.string.select)) { menuFor = null; selecting = true }
+                    TesseraAppBarButton(TesseraIcons.Sort, stringResource(R.string.sort)) { overlay = Overlay.Sort }
                 }
             },
         )
     }
 
     (overlay as? Overlay.Delete)?.let { o ->
-        val what = if (o.files.size == 1) "\"${o.files[0].name}\"" else "these ${o.files.size} items"
+        val what = if (o.files.size == 1) "\"${o.files[0].name}\"" else stringResource(R.string.these_n_items, o.files.size)
         TesseraMessageBox(
-            title = "delete?",
-            message = "Delete $what? This can't be undone.",
-            confirmLabel = "delete",
+            title = stringResource(R.string.delete_q),
+            message = stringResource(R.string.delete_what, what),
+            confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 overlay = null
-                run("deleting…", null) { FileStore.delete(context, o.files) }
+                run(context.getString(R.string.deleting), null) { FileStore.delete(context, o.files) }
             },
             onCancel = { overlay = null },
         )
@@ -365,16 +367,16 @@ private fun RootPivot(
     val recent by produceState<List<FileEntry>?>(null, revision) {
         value = withContext(Dispatchers.IO) { FileStore.recent(context) }
     }
-    val shortcuts = remember(revision) { FileStore.shortcuts() }
-    TesseraPivot(appTitle = APP_TITLE, titles = listOf("this device", "recent")) { page ->
+    val shortcuts = remember(revision, context) { FileStore.shortcuts(context) }
+    TesseraPivot(appTitle = appTitle(), titles = listOf(stringResource(R.string.this_device), stringResource(R.string.recent))) { page ->
         when (page) {
             0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                SectionLabel("storage")
+                SectionLabel(stringResource(R.string.storage))
                 roots.forEach { root ->
                     PlaceRow(TesseraIcons.Storage, root.name, freeText(context, root.dir)) { onOpenFolder(root.dir) }
                 }
                 if (shortcuts.isNotEmpty()) {
-                    SectionLabel("folders")
+                    SectionLabel(stringResource(R.string.folders))
                     shortcuts.forEach { (label, dir) -> PlaceRow(TesseraIcons.Files, label, null) { onOpenFolder(dir) } }
                 }
             }
@@ -382,7 +384,7 @@ private fun RootPivot(
                 val list = recent
                 when {
                     list == null -> Unit
-                    list.isEmpty() -> Note("No recent files.")
+                    list.isEmpty() -> Note(stringResource(R.string.no_recent))
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(list, key = { it.path }) { entry ->
                             FileRow(
@@ -391,9 +393,9 @@ private fun RootPivot(
                                 checked = false,
                                 menuOpen = menuFor == entry.path,
                                 menu = listOf(
-                                    TesseraMenuItem("open folder") { onMenu(null); entry.file.parentFile?.let(onOpenFolder) },
-                                    TesseraMenuItem("share") { onMenu(null); onShare(entry.file) },
-                                    TesseraMenuItem("details") { onDetails(entry) },
+                                    TesseraMenuItem(stringResource(R.string.open_folder)) { onMenu(null); entry.file.parentFile?.let(onOpenFolder) },
+                                    TesseraMenuItem(stringResource(R.string.share)) { onMenu(null); onShare(entry.file) },
+                                    TesseraMenuItem(stringResource(R.string.details)) { onDetails(entry) },
                                 ),
                                 onClick = { if (menuFor != null) onMenu(null) else onOpenFile(entry.file) },
                                 onLongClick = { onMenu(if (menuFor == entry.path) null else entry.path) },
@@ -433,7 +435,7 @@ private fun FolderPage(
     LaunchedEffect(dir) { appear.animateTo(1f, tween(220)) }
 
     val shown = (listing as? Listing.Ready)?.entries.orEmpty()
-    TesseraPage(appTitle = APP_TITLE, title = title, appBar = appBar, appBarMenu = appBarMenu(shown)) {
+    TesseraPage(appTitle = appTitle(), title = title, appBar = appBar, appBarMenu = appBarMenu(shown)) {
         Column(
             Modifier
                 .weight(1f)
@@ -445,16 +447,16 @@ private fun FolderPage(
         ) {
             Note(
                 text = busy ?: clipboard?.let { c ->
-                    val n = if (c.files.size == 1) c.files[0].name else "${c.files.size} items"
-                    if (c.move) "moving $n: open a folder and tap move here" else "copying $n: open a folder and tap paste"
+                    val n = if (c.files.size == 1) c.files[0].name else stringResource(R.string.n_items, c.files.size)
+                    if (c.move) stringResource(R.string.moving_n, n) else stringResource(R.string.copying_n, n)
                 } ?: location,
                 modifier = Modifier.padding(bottom = 0.dp),
             )
             when (val l = listing) {
                 Listing.Loading -> Unit
-                Listing.Unreadable -> Note("Tessera Files can't open this folder.")
+                Listing.Unreadable -> Note(stringResource(R.string.cant_open))
                 is Listing.Ready -> if (l.entries.isEmpty()) {
-                    Note("This folder is empty.")
+                    Note(stringResource(R.string.folder_empty))
                 } else {
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(l.entries, key = { it.path }) { entry ->
@@ -487,15 +489,15 @@ private fun NamePage(title: String, initial: String, onCancel: () -> Unit, onDon
     var name by rememberSaveable { mutableStateOf(initial) }
     BackHandler { onCancel() }
     TesseraPage(
-        appTitle = APP_TITLE,
+        appTitle = appTitle(),
         title = title,
         appBar = {
-            TesseraAppBarButton(TesseraIcons.Check, "done") { onDone(name.trim()) }
-            TesseraAppBarButton(TesseraIcons.Close, "cancel") { onCancel() }
+            TesseraAppBarButton(TesseraIcons.Check, stringResource(R.string.done)) { onDone(name.trim()) }
+            TesseraAppBarButton(TesseraIcons.Close, stringResource(R.string.cancel)) { onCancel() }
         },
     ) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            SectionLabelInline("name")
+            SectionLabelInline(stringResource(R.string.name))
             TesseraTextField(name, { name = it })
         }
     }
@@ -519,14 +521,14 @@ private fun DetailsPage(entry: FileEntry, roots: List<StorageRoot>, onClose: () 
     val folderSize by produceState<Long?>(null, entry.path) {
         if (entry.isFolder) value = withContext(Dispatchers.IO) { entry.file.walk().filter { it.isFile }.sumOf { it.length() } }
     }
-    TesseraPage(appTitle = APP_TITLE, title = "details") {
+    TesseraPage(appTitle = appTitle(), title = stringResource(R.string.details)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Detail("name", entry.name)
-            Detail("type", if (entry.isFolder) "folder" else entry.mime ?: entry.name.substringAfterLast('.', "file"))
-            Detail("size", if (entry.isFolder) folderSize?.let { size(context, it) } ?: "…" else size(context, entry.size))
-            if (entry.isFolder) Detail("contains", describe(context, entry))
-            Detail("modified", date(context, entry.modified))
-            Detail("location", locationText(entry.file.parentFile, roots))
+            Detail(stringResource(R.string.name), entry.name)
+            Detail(stringResource(R.string.type), if (entry.isFolder) stringResource(R.string.folder) else entry.mime ?: entry.name.substringAfterLast('.', stringResource(R.string.file)))
+            Detail(stringResource(R.string.size), if (entry.isFolder) folderSize?.let { size(context, it) } ?: "…" else size(context, entry.size))
+            if (entry.isFolder) Detail(stringResource(R.string.contains), describe(context, entry))
+            Detail(stringResource(R.string.modified), date(context, entry.modified))
+            Detail(stringResource(R.string.location), locationText(entry.file.parentFile, roots))
         }
     }
 }
@@ -548,13 +550,13 @@ private fun Detail(label: String, value: String) {
 private fun AccessPage() {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-    TesseraPage(appTitle = APP_TITLE, title = "files") {
+    TesseraPage(appTitle = appTitle(), title = stringResource(R.string.files)) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Note(
-                "To show and change the files on your phone and memory card, Tessera Files needs access to all files.",
+                stringResource(R.string.access_note),
                 Modifier.padding(start = 0.dp),
             )
-            TesseraButton("allow access", {
+            TesseraButton(stringResource(R.string.allow_access), {
                 if (Build.VERSION.SDK_INT >= 30) {
                     val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                     runCatching { context.startActivity(own) }
@@ -569,7 +571,7 @@ private fun AccessPage() {
 
 private fun validName(context: Context, name: String): Boolean {
     val ok = name.isNotBlank() && '/' !in name && name != "." && name != ".."
-    if (!ok) Toast.makeText(context, "That name can't be used", Toast.LENGTH_SHORT).show()
+    if (!ok) Toast.makeText(context, context.getString(R.string.bad_name), Toast.LENGTH_SHORT).show()
     return ok
 }
 
@@ -584,7 +586,7 @@ fun locationText(dir: File?, roots: List<StorageRoot>): String {
 
 private fun freeText(context: Context, dir: File): String? = runCatching {
     val stat = StatFs(dir.path)
-    "${size(context, stat.availableBytes)} free of ${size(context, stat.totalBytes)}"
+    context.getString(R.string.free_of, size(context, stat.availableBytes), size(context, stat.totalBytes))
 }.getOrNull()
 
 private fun uriOf(context: Context, file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
@@ -596,7 +598,7 @@ private fun openFile(context: Context, file: File) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No app on this phone opens this file", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.no_opener), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -610,5 +612,5 @@ private fun share(context: Context, files: List<File>) {
     } else {
         Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
     }.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, "share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

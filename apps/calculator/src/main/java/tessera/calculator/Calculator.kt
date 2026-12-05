@@ -1,5 +1,6 @@
 package tessera.calculator
 
+import androidx.annotation.StringRes
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -7,11 +8,11 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /** The four operations, worked out as each one is pressed (no precedence), like a pocket calculator. */
-enum class Op(val symbol: String, val spoken: String) {
-    Add("+", "plus"),
-    Subtract("−", "minus"),
-    Multiply("×", "times"),
-    Divide("÷", "divided by");
+enum class Op(val symbol: String, @StringRes val spoken: Int) {
+    Add("+", R.string.plus),
+    Subtract("−", R.string.minus),
+    Multiply("×", R.string.times),
+    Divide("÷", R.string.divided_by);
 
     /** Null when the answer doesn't exist (division by zero). */
     fun apply(a: BigDecimal, b: BigDecimal): BigDecimal? = when (this) {

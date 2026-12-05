@@ -56,9 +56,9 @@ fun FileKind.icon(): Int = when (this) {
 /** "12 items", or "2.4 MB, 3 dec" for a file. */
 fun describe(context: Context, entry: FileEntry): String = if (entry.isFolder) {
     when (entry.children) {
-        0 -> "empty"
-        1 -> "1 item"
-        else -> "${entry.children} items"
+        0 -> context.getString(R.string.empty)
+        1 -> context.getString(R.string.item_1)
+        else -> context.getString(R.string.items_n, entry.children)
     }
 } else {
     "${size(context, entry.size)}, ${date(context, entry.modified)}"

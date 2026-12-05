@@ -46,4 +46,10 @@ class CalculatorRenders {
     fun divideByZero() {
         tessera.render("calculator-error") { CalculatorScreen(Calculator().digit('5').op(Op.Divide).digit('0').equals()) }
     }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        tessera.render("tr-calculator") { CalculatorScreen(Calculator().digit('1').op(Op.Divide).digit('0').equals()) }
+    }
 }

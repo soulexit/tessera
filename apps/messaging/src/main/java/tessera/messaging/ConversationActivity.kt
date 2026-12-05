@@ -1,5 +1,6 @@
 package tessera.messaging
 
+import androidx.compose.ui.res.stringResource
 import tessera.controls.TesseraPage
 import tessera.controls.TesseraAppBarButton
 import android.os.Bundle
@@ -140,7 +141,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
             val sent = withContext(Dispatchers.IO) { MessagingRepository.send(context, to, text, settings.simId) }
             if (!sent) {
                 localSends = localSends.map { if (it.id == local.id) it.copy(pending = false, failed = true) else it }
-                Toast.makeText(context, "Couldn't send the message", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.send_failed), Toast.LENGTH_SHORT).show()
             }
             if (threadId == null) {
                 address = to
@@ -155,14 +156,14 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
     val canReply = isNew || MessagingRepository.canReplyTo(address)
     TesseraPage(
         title = when {
-            isNew -> "new message"
-            else -> name ?: address.ifBlank { "unknown" }
+            isNew -> stringResource(R.string.new_message)
+            else -> name ?: address.ifBlank { stringResource(R.string.unknown) }
         },
-        appTitle = "MESSAGING",
+        appTitle = stringResource(R.string.app_title),
         appBar = if (!canReply) null else {
             {
                 TesseraAppBarButton(
-                    TesseraIcons.Send, "send",
+                    TesseraIcons.Send, stringResource(R.string.send),
                     enabled = draft.isNotBlank() && (!isNew || recipientField.isNotBlank()),
                 ) { send() }
             }
@@ -171,7 +172,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
         if (isNew) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    text = "to",
+                    text = stringResource(R.string.to),
                     fontFamily = TesseraFontFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 14.sp,
@@ -183,7 +184,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
         }
         if (!canRead) {
             Text(
-                text = "allow messaging access",
+                text = stringResource(R.string.allow_access),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 18.sp,
@@ -218,7 +219,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
                 )
                 if (settings.characterCount && draft.isNotEmpty()) {
                     Text(
-                        text = smsLength(draft),
+                        text = smsLength(draft) { context.getString(R.string.n_messages, it) },
                         fontFamily = TesseraFontFamily,
                         fontSize = 13.sp,
                         color = TesseraTheme.colors.textTertiary,
@@ -228,7 +229,7 @@ private fun ConversationScreen(initialThreadId: Long?, initialAddress: String, i
             }
         } else {
             Text(
-                text = "You can't reply to this sender.",
+                text = stringResource(R.string.cant_reply),
                 fontFamily = TesseraFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 15.sp,
@@ -245,8 +246,8 @@ private fun MessageBubble(message: SmsMessage, accent: Color, use24Hour: Boolean
     // Sent messages use a darker shade of the accent. tessera-check: allow hard-coded-color
     val color = if (message.outgoing) lerp(accent, Color.Black, 0.35f) else accent
     val status = when {
-        message.failed -> "not sent"
-        message.pending -> "sending…"
+        message.failed -> stringResource(R.string.not_sent)
+        message.pending -> stringResource(R.string.sending)
         else -> messageTimeLabel(message.date, use24Hour, withTime = true)
     }
     Column(

@@ -185,4 +185,11 @@ class MusicRenders {
         settle()
         tessera.render("music-narrow-now-playing", content = content)
     }
+
+    @Test
+    @Config(qualifiers = "tr-w360dp-h800dp-xxhdpi")
+    fun turkish() {
+        val content = music()
+        tessera.render("tr-music-artists", content = content)
+    }
 }

@@ -1,5 +1,6 @@
 package tessera.clock
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,7 +51,7 @@ class RingActivity : ComponentActivity() {
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                 ) {
                     Text(
-                        text = "CLOCK & ALARMS",
+                        text = stringResource(R.string.app_title),
                         fontFamily = TesseraFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
@@ -73,7 +74,7 @@ class RingActivity : ComponentActivity() {
                     )
                     ring.snoozeMinutes?.let {
                         Text(
-                            text = "snooze for $it minutes",
+                            text = stringResource(R.string.snooze_for_n, it),
                             fontFamily = TesseraFontFamily,
                             fontSize = 16.sp,
                             color = TesseraTheme.colors.textSecondary,
@@ -83,9 +84,9 @@ class RingActivity : ComponentActivity() {
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (ring.snoozeMinutes != null) {
-                            TesseraButton("snooze", { RingService.send(context, RingService.ACTION_SNOOZE) }, Modifier.weight(1f))
+                            TesseraButton(stringResource(R.string.snooze), { RingService.send(context, RingService.ACTION_SNOOZE) }, Modifier.weight(1f))
                         }
-                        TesseraButton("dismiss", { RingService.send(context, RingService.ACTION_DISMISS) }, Modifier.weight(1f))
+                        TesseraButton(stringResource(R.string.dismiss), { RingService.send(context, RingService.ACTION_DISMISS) }, Modifier.weight(1f))
                     }
                 }
             }

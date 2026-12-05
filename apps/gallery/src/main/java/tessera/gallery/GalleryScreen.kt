@@ -1,5 +1,6 @@
 package tessera.gallery
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
@@ -123,13 +124,13 @@ fun GalleryScreen(
 
     if (album != null) {
         BackHandler { openAlbum = null }
-        TesseraPage(appTitle = APP_TITLE, title = album.name.lowercase(Locale.getDefault())) {
+        TesseraPage(appTitle = appTitle(), title = album.name.lowercase(Locale.getDefault())) {
             MediaGrid(Modifier.weight(1f)) {
                 thumbnails(album.items) { open(Shelf.InAlbum(album.id), it) }
             }
         }
     } else {
-        TesseraPivot(appTitle = APP_TITLE, titles = listOf("collection", "albums", "favourites")) { page ->
+        TesseraPivot(appTitle = appTitle(), titles = listOf(stringResource(R.string.collection), stringResource(R.string.albums), stringResource(R.string.favourites))) { page ->
             when {
                 access == MediaAccess.None -> AskAccess(actions.askAccess)
                 page == 0 -> CollectionPage(items, access, loading, actions) { open(Shelf.Collection, it) }
@@ -137,7 +138,7 @@ fun GalleryScreen(
                 else -> {
                     val favs = items.filter { it.id in favourites }
                     if (favs.isEmpty()) {
-                        Note("Photos you mark as favourites show up here. Open one and tap the star.")
+                        Note(stringResource(R.string.no_favourites))
                     } else {
                         MediaGrid(Modifier.fillMaxSize()) { thumbnails(favs) { open(Shelf.Favourites, it) } }
                     }
@@ -157,12 +158,13 @@ fun GalleryScreen(
     }
 }
 
-private const val APP_TITLE = "GALLERY"
+@Composable
+private fun appTitle() = stringResource(R.string.app_title)
 
 @Composable
 private fun CollectionPage(items: List<MediaItem>, access: MediaAccess, loading: Boolean, actions: GalleryActions, onOpen: (MediaItem) -> Unit) {
     if (items.isEmpty()) {
-        if (!loading) Note("No photos or videos yet. The ones you take or save show up here.")
+        if (!loading) Note(stringResource(R.string.no_photos))
         return
     }
     val locale = Locale.getDefault()
@@ -172,7 +174,7 @@ private fun CollectionPage(items: List<MediaItem>, access: MediaAccess, loading:
         if (access == MediaAccess.Some) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    text = "You've shared only some photos with Gallery. Tap to choose more.",
+                    text = stringResource(R.string.partial_access),
                     fontFamily = TesseraFontFamily,
                     fontSize = 15.sp,
                     color = TesseraTheme.colors.textSecondary,
@@ -199,7 +201,7 @@ private fun CollectionPage(items: List<MediaItem>, access: MediaAccess, loading:
 @Composable
 private fun AlbumsPage(albums: List<Album>, loading: Boolean, onOpen: (Album) -> Unit) {
     if (albums.isEmpty()) {
-        if (!loading) Note("No albums yet.")
+        if (!loading) Note(stringResource(R.string.no_albums))
         return
     }
     LazyVerticalGrid(
@@ -306,6 +308,7 @@ internal fun duration(ms: Long): String {
 
 @Composable
 private fun Viewer(list: List<MediaItem>, start: Int, favourites: Set<Long>, actions: GalleryActions, onClose: () -> Unit) {
+    val context = LocalContext.current
     val locale = Locale.getDefault()
     val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", locale) }
     var details by remember { mutableStateOf<MediaItem?>(null) }
@@ -321,21 +324,21 @@ private fun Viewer(list: List<MediaItem>, start: Int, favourites: Set<Long>, act
         buttons = { index ->
             val item = list[index]
             val favourite = item.id in favourites
-            if (item.isVideo) TesseraAppBarButton(TesseraIcons.Play, "play") { actions.play(item) }
-            TesseraAppBarButton(TesseraIcons.Share, "share") { actions.share(item) }
-            TesseraAppBarButton(if (favourite) TesseraIcons.StarFilled else TesseraIcons.Star, if (favourite) "unfavourite" else "favourite") {
+            if (item.isVideo) TesseraAppBarButton(TesseraIcons.Play, stringResource(R.string.play)) { actions.play(item) }
+            TesseraAppBarButton(TesseraIcons.Share, stringResource(R.string.share)) { actions.share(item) }
+            TesseraAppBarButton(if (favourite) TesseraIcons.StarFilled else TesseraIcons.Star, if (favourite) stringResource(R.string.unfavourite) else stringResource(R.string.favourite)) {
                 actions.setFavourite(item, !favourite)
             }
-            TesseraAppBarButton(TesseraIcons.Delete, "delete") {
+            TesseraAppBarButton(TesseraIcons.Delete, stringResource(R.string.delete)) {
                 if (actions.confirmDelete) deleting = item else actions.delete(item)
             }
         },
         menu = { index ->
             val item = list[index]
             listOfNotNull(
-                if (item.isVideo) null else TesseraMenuItem("use as start background") { actions.useAsBackground(item, tessera.core.TesseraBackgrounds.START) },
-                if (item.isVideo) null else TesseraMenuItem("use as lock screen background") { actions.useAsBackground(item, tessera.core.TesseraBackgrounds.LOCK) },
-                TesseraMenuItem("details") { details = item },
+                if (item.isVideo) null else TesseraMenuItem(context.getString(R.string.use_start)) { actions.useAsBackground(item, tessera.core.TesseraBackgrounds.START) },
+                if (item.isVideo) null else TesseraMenuItem(context.getString(R.string.use_lock)) { actions.useAsBackground(item, tessera.core.TesseraBackgrounds.LOCK) },
+                TesseraMenuItem(context.getString(R.string.details)) { details = item },
             )
         },
     ) { index ->
@@ -353,7 +356,7 @@ private fun Viewer(list: List<MediaItem>, start: Int, favourites: Set<Long>, act
                         .clickable { actions.play(item) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(TesseraIcons.Play), "play", tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(32.dp))
+                    Icon(painterResource(TesseraIcons.Play), stringResource(R.string.play), tint = TesseraTheme.colors.textPrimary, modifier = Modifier.size(32.dp))
                 }
             }
         }
@@ -362,9 +365,9 @@ private fun Viewer(list: List<MediaItem>, start: Int, favourites: Set<Long>, act
     deleting?.let { item ->
         TesseraTheme(darkTheme = true) {
             TesseraMessageBox(
-                title = if (item.isVideo) "delete video?" else "delete photo?",
-                message = "It's removed from your phone.",
-                confirmLabel = "delete",
+                title = if (item.isVideo) stringResource(R.string.delete_video) else stringResource(R.string.delete_photo),
+                message = stringResource(R.string.removed),
+                confirmLabel = stringResource(R.string.delete),
                 onConfirm = { deleting = null; actions.delete(item) },
                 onCancel = { deleting = null },
             )
@@ -380,15 +383,15 @@ private fun Details(item: MediaItem, onClose: () -> Unit) {
     val locale = Locale.getDefault()
     val taken = Instant.ofEpochMilli(item.takenMs).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", locale)).lowercase(locale)
-    TesseraPage(appTitle = APP_TITLE, title = "details") {
+    TesseraPage(appTitle = appTitle(), title = stringResource(R.string.details)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Detail("name", item.name)
-            Detail("taken", taken)
-            if (item.width > 0 && item.height > 0) Detail("size", "${item.width} × ${item.height}")
-            if (item.isVideo) Detail("length", duration(item.durationMs))
-            Detail("file size", Formatter.formatShortFileSize(context, item.sizeBytes))
-            Detail("album", item.album)
-            if (item.folder.isNotEmpty()) Detail("folder", item.folder.trimEnd('/'))
+            Detail(stringResource(R.string.name), item.name)
+            Detail(stringResource(R.string.taken), taken)
+            if (item.width > 0 && item.height > 0) Detail(stringResource(R.string.size), "${item.width} × ${item.height}")
+            if (item.isVideo) Detail(stringResource(R.string.length), duration(item.durationMs))
+            Detail(stringResource(R.string.file_size), Formatter.formatShortFileSize(context, item.sizeBytes))
+            Detail(stringResource(R.string.album), item.album)
+            if (item.folder.isNotEmpty()) Detail(stringResource(R.string.folder), item.folder.trimEnd('/'))
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -409,8 +412,8 @@ private fun Detail(label: String, value: String) {
 @Composable
 private fun AskAccess(onAsk: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Note("Gallery shows the photos and videos on your phone. Android asks you first.")
-        TesseraButton("allow access", onAsk, Modifier.padding(horizontal = 16.dp))
+        Note(stringResource(R.string.ask_access))
+        TesseraButton(stringResource(R.string.allow_access), onAsk, Modifier.padding(horizontal = 16.dp))
     }
 }
 

@@ -31,8 +31,8 @@ internal fun soundFileName(context: Context, uri: String): String? = runCatching
 internal fun soundOptions(context: Context, sounds: List<Pair<String, String>>, current: String?, defaultName: String): List<TesseraOption<String>> {
     val own = current?.takeIf { isOwnFile(it) && sounds.none { s -> s.second == it } }
     return sounds.map { (name, uri) -> TesseraOption(if (uri.isEmpty()) defaultName else name, uri) } +
-        listOfNotNull(own?.let { TesseraOption(soundFileName(context, it) ?: "your own file", it) }) +
-        TesseraOption("choose a file…", CHOOSE_FILE)
+        listOfNotNull(own?.let { TesseraOption(soundFileName(context, it) ?: context.tr(R.string.your_own_file), it) }) +
+        TesseraOption(context.tr(R.string.choose_file), CHOOSE_FILE)
 }
 
 /** The sound to preview for a list value: "" is the phone's alarm sound. */
@@ -44,7 +44,7 @@ internal fun soundName(context: Context, sounds: List<Pair<String, String>>, uri
     uri.isNullOrEmpty() -> defaultName
     else -> sounds.firstOrNull { it.second == uri }?.first
         ?: soundFileName(context, uri)
-        ?: "your own file"
+        ?: context.tr(R.string.your_own_file)
 }
 
 /**

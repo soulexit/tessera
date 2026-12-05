@@ -642,7 +642,7 @@ class NavBarService : AccessibilityService() {
                             }
                         }
                     },
-                    detail = sky?.let { LauncherWeather.summary(it) },
+                    detail = sky?.let { LauncherWeather.summary(this@NavBarService, it) },
                 )
             }
         }
